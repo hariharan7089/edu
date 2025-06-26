@@ -1,0 +1,34 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html{
+    /* background: #F3FFF8; */
+    background: #ffffff;
+}
+:root{
+    /* --web-primary-color: #008C8C; */
+    --web-primary-color: #6A4385;
+    /* --web-container:#F3FFF8; */
+    --web-container:#ffffff;
+    --green-mild:#44CFB6;
+    --text-primary:#292D32;
+}
+body{
+    background-color: var(--web-container);
+}
+html {
+    scroll-behavior: smooth;
+}
+
+/* Chrome, Safari, Edge, Opera */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+input[type=number] {
+  -moz-appearance: textfield;
+}

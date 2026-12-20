@@ -1,13 +1,16 @@
 "use client";
-import { createContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 export const UserContext = createContext();
 function ContextUserData({ children }) {
-    const [nav, setnav] = useState(false);
+    // null = default: sidebar open on desktop, closed on phones (no flash on first load)
+    const [nav, setnav] = useState(null);
     const [navmob, setnavmob] = useState(false);
     const [exporter, setExporter] = useState("false");
     const [fetchrole, setFetchrole] = useState("");
     const [navSearch, setNavSearch] = useState("");
     const [navGrade, setNavGrade] = useState("1");
+    // Member list grade: null until picked, then a grade or "all"
+    const [memberGrade, setMemberGrade] = useState(null);
     const [count, setCount] = useState(0);
     const [addmanually, setAddmanually] = useState(false);
     const [userDetailpopup, setUserDetailpopup] = useState(false);
@@ -34,6 +37,8 @@ function ContextUserData({ children }) {
             navSearch,
             setNavSearch,
             navGrade,
+            memberGrade,
+            setMemberGrade,
             setNavGrade,
             userDetailpopup,
             setUserDetailpopup,
@@ -53,3 +58,11 @@ function ContextUserData({ children }) {
     );
 }
 export default ContextUserData;
+
+/** Grade the member list shows: what was picked, else the teacher's own grade, else all grades. */
+export function useMemberGrade(session) {
+    const { memberGrade } = useContext(UserContext);
+    if (memberGrade) return memberGrade;
+    if (session?.user?.role === "teacher" && session?.user?.grade) return String(session.user.grade);
+    return "all";
+}

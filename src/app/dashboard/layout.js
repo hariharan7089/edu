@@ -4,20 +4,14 @@ import NavBar from '../components/navigator/NavBar'
 import SideNav from '../components/navigator/SideNav'
 import SideNavMob from '../components/navigator/SideNavMob'
 import { signOut, useSession } from 'next-auth/react'
-import LoaderPage from '../components/loader/LoadingPage'
+import { DashboardShellSkeleton } from '../components/Skeletons'
 import NavBarStudent from '../components/navigator/NavBarStudent'
 import SideNavStudent from '../components/navigator/SideNavStudent'
 import SideNavMobStudent from '../components/navigator/SideNavMobStudent'
 import { UserContext } from '@/ContextUser'
 
 function layout({ children }) {
-    const { data: session, loading } = useSession()
-    const { setnav } = useContext(UserContext)
-    useEffect(() => {
-        if (window.screenX <= 640) {
-            setnav(false)
-        }
-    }, [])
+    const { data: session, status } = useSession()
     useEffect(() => {
         if (session?.user) {
             try {
@@ -32,38 +26,44 @@ function layout({ children }) {
     return (
         <>
             {
-                loading ? <LoaderPage /> :
+                status === 'loading' ? <DashboardShellSkeleton /> :
                     <>
                         {
                             (session?.user?.role == "admin" || session?.user?.role == "teacher" || session?.user?.role == "superadmin") && (
-                                <div className='max-w-screen overflow-x-hidden'>
+                                <div className='flex h-screen max-w-screen flex-col overflow-hidden bg-[--surface]'>
                                     <NavBar />
-                                    <div className="flex h-screen max-w-screen">
-                                        <div className="md:flex hidden">
+                                    <div className="flex min-h-0 flex-1">
+                                        <div className="hidden md:flex">
                                             <SideNav />
                                         </div>
-                                        <div className="md:hidden flex">
+                                        <div className="md:hidden">
                                             <SideNavMob />
                                         </div>
-                                        <div className="min-h-screen md:w-full">
-                                            {children}
-                                        </div>
+                                        <main className="min-w-0 flex-1 overflow-y-auto">
+                                            <div className="w-full p-4 md:p-6 lg:p-8">
+                                                {children}
+                                            </div>
+                                        </main>
                                     </div>
                                 </div>
                             )
                         }
                         {
                             (session?.user?.role == "student") && (
-                        <div className='max-w-screen overflow-hidden'>
-                             <div className="flex h-screen max-w-screen">
-                              <div className="flex flex-1  md:relative z-[10]">
-                            <SideNavStudent />
-                            </div>
-                                     
-                             <div className="h-screen md:w-full relative z-0">
-                                  <NavBarStudent />
-                                            {children}
+                                <div className='flex h-screen max-w-screen flex-col overflow-hidden bg-[--surface]'>
+                                    <NavBarStudent />
+                                    <div className="flex min-h-0 flex-1">
+                                        <div className="hidden md:flex">
+                                            <SideNavStudent />
                                         </div>
+                                        <div className="md:hidden">
+                                            <SideNavMobStudent />
+                                        </div>
+                                        <main className="min-w-0 flex-1 overflow-y-auto">
+                                            <div className="w-full p-4 md:p-6 lg:p-8">
+                                                {children}
+                                            </div>
+                                        </main>
                                     </div>
                                 </div>
                             )

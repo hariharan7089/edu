@@ -9,19 +9,24 @@ import PdfParse from "pdf-parse/lib/pdf-parse";
 import { ref, getDownloadURL, uploadBytesResumable } from "firebase/storage";
 import { db } from "@/firebase/firebase";
 export default async function worker() {
+    const fid = id[0]
     try {
-        console.log(id);
-        const pdf = await getDownloadURL(ref(db, `files/${id[0]}`));
-        console.log(pdf);
+        const pdf = await getDownloadURL(ref(db, `files/${fid}`));
         const text = (await PdfParse(pdf)).text
-        console.log(text);
-        Gtts(text, id[0])
+        if (!text || !text.trim()) throw new Error('no readable text in this PDF (maybe a scan)')
+        // Gtts moves on to the next queued file when it finishes
+        await Gtts(text, fid)
     } catch (error) {
-        console.log(error.message);
+        // Skip this file: it stays readable as a PDF, just without narration
+        console.log('narration skipped for', fid, '-', error.message);
+        try {
+            await connectMongoBD()
+            await fileStatus.updateOne({ id: fid }, { status: "failed" })
+            await libFiles.updateOne({ file_id: fid }, { file_status: "completed" })
+        } catch { }
+        if (id[0] === fid) id.shift()
+        if (id.length != 0) worker()
     }
-
-
-
 }
 
 
@@ -42,6 +47,7 @@ async function Gtts(text, fid) {
             let tempfinal = 2500
             let buffer = ""
             let len = text.length
+            let failures = 0
             while (tempfinal <= len) {
                 try {
                     const verify = text.charAt(tempfinal)
@@ -114,6 +120,9 @@ async function Gtts(text, fid) {
                     }
                 } catch (error) {
                     console.log("err at :", tempfinal, error.message);
+                    // Retry this piece a few times, then give up on the file instead of looping forever
+                    if (++failures >= 3) throw error;
+                    await new Promise((r) => setTimeout(r, 2000 * failures));
                     continue;
                 }
             }

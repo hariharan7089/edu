@@ -1,154 +1,102 @@
 "use client"
 import { Viewer, Worker, SpecialZoomLevel, RotateDirection } from "@react-pdf-viewer/core";
-import Tools from "./Tools";
 import { fullScreenPlugin } from '@react-pdf-viewer/full-screen';
 import { getFilePlugin } from '@react-pdf-viewer/get-file';
-import { openPlugin } from '@react-pdf-viewer/open';
-import '@react-pdf-viewer/open/lib/styles/index.css';
+import { zoomPlugin } from '@react-pdf-viewer/zoom';
+import { rotatePlugin } from '@react-pdf-viewer/rotate';
 import "@react-pdf-viewer/core/lib/styles/index.css";
 import '@react-pdf-viewer/full-screen/lib/styles/index.css';
-import { zoomPlugin } from '@react-pdf-viewer/zoom';
 import '@react-pdf-viewer/zoom/lib/styles/index.css';
-import { useEffect, useState, useRef } from "react";
-import { rotatePlugin } from '@react-pdf-viewer/rotate';
-import { useParams } from 'next/navigation'
-import "@react-pdf-viewer/default-layout/lib/styles/index.css";
+import { useEffect, useState } from "react";
 import axios from "axios";
-import { getDownloadURL, ref } from "firebase/storage";
-import { db } from "@/firebase/firebase";
-const PdfViewer = ({ setTools, stateTools }) => {
+import { HiOutlineMagnifyingGlassMinus, HiOutlineMagnifyingGlassPlus, HiOutlineArrowUturnRight, HiOutlineArrowsPointingOut, HiOutlineArrowDownTray, HiOutlineExclamationTriangle } from "react-icons/hi2";
+import { Bone } from "@/app/components/Skeletons";
 
-  const params = useParams()
-  const [buffer, setBuffer] = useState([]);
-  const viewerRef = useRef(null);
-  const [progress, setProgress] = useState({
-    state: 0
-  })
-  const [progVisible, setProgVisible] = useState(false)
-  //rotate
-  const [pdfRotate, setPdfRotate] = useState({
-    style: "rotateY(0)"
-  })
+const ToolButton = ({ label, onClick, children }) => (
+  <button type="button" onClick={onClick} aria-label={label} title={label}
+    className="grid h-10 w-10 place-items-center rounded-full text-xl text-ink-soft transition hover:bg-brand-50 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500">
+    {children}
+  </button>
+);
 
-  //plugins 
+// The PDF itself, with a floating toolbar for zoom, rotate, full screen and download.
+const PdfViewer = ({ fileId }) => {
+  const [buffer, setBuffer] = useState(null);
+  const [failed, setFailed] = useState(false);
+
   const zoomPluginInstance = zoomPlugin();
   const { CurrentScale, ZoomIn, ZoomOut } = zoomPluginInstance;
   const fullScreenPluginInstance = fullScreenPlugin();
   const { EnterFullScreen } = fullScreenPluginInstance;
   const getFilePluginInstance = getFilePlugin();
   const { Download } = getFilePluginInstance;
-  const openPluginInstance = openPlugin();
-  const { Open } = openPluginInstance;
   const rotatePluginInstance = rotatePlugin();
   const { Rotate } = rotatePluginInstance;
-  const [originalPdfBuffer, setOriginalPdfBuffer] = useState([])
-  //player
-  console.log(pdfRotate);
-
-  const [pdfrender, setpdfRender] = useState(false)
-
-
 
   useEffect(() => {
-    setProgVisible(true)
-    const randomParam = Math.random().toString().slice(2);
-    async function fetchBytes() {
-      const reference = ref(db, `files/${params.fileid}`)
-      const URL = await getDownloadURL(reference);
-      //to clear cache for prevent page reload after pdf set
-      const URLWithParam = `${URL}?r=${randomParam}`;
-
+    let cancelled = false;
+    (async () => {
       try {
-        const data = await axios.get(URLWithParam, {
-          responseType: "arraybuffer",
-        })
-        setOriginalPdfBuffer(data.data)
-        const dataArray = new Uint8Array(data.data)
-
-
-        setBuffer(dataArray);
-        setProgress(0)
-        setProgVisible(false)
-      } catch (error) {
+        // Through the app's server: it checks access and avoids the storage CORS block
+        const { data } = await axios.get(`/api/files/content`, { params: { id: fileId, kind: 'pdf' }, responseType: "arraybuffer" });
+        if (!cancelled) setBuffer(new Uint8Array(data));
+      } catch {
+        if (!cancelled) setFailed(true);
       }
-    }
-    fetchBytes();
-  }, []);
+    })();
+    return () => { cancelled = true };
+  }, [fileId]);
 
-  useEffect(() => {
+  if (failed) {
+    return (
+      <div className="mx-auto mt-16 flex max-w-md flex-col items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-soft">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-50 text-2xl text-amber-600"><HiOutlineExclamationTriangle /></span>
+        <p className="font-semibold text-ink">We couldn't open this file</p>
+        <p className="text-sm text-ink-muted">It may have been removed, or your connection dropped. Go back to the library and try again.</p>
+      </div>
+    );
+  }
 
-    const dataPresent = viewerRef.current
-    if (dataPresent.querySelector(".rpv-core__inner-pages--vertical")) {
-      const mainClass = dataPresent.querySelector(".rpv-core__inner-pages--vertical")
-      dataPresent.querySelector(".rpv-core__viewer").style.width = "100vw"
-      //hide side bar 
-      mainClass.classList.add('scrollbar-hide')
-
-    }
-
-  }, [pdfrender]);
-  const handleDocumentLoad = () => {
-    setpdfRender(!pdfrender)
-  };
-
+  if (!buffer) {
+    // Page-shaped skeleton while the PDF downloads
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8" aria-busy="true" aria-label="Loading document">
+        {[0, 1].map((p) => (
+          <div key={p} className="flex aspect-[1/1.3] w-full flex-col gap-3 rounded-xl bg-white p-8 shadow-soft">
+            <Bone className="h-6 w-2/3" />
+            <Bone className="mt-3 h-3 w-full" /><Bone className="h-3 w-11/12" /><Bone className="h-3 w-full" /><Bone className="h-3 w-4/5" />
+            <Bone className="mt-4 h-40 w-full" />
+            <Bone className="h-3 w-full" /><Bone className="h-3 w-10/12" /><Bone className="h-3 w-3/5" />
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
-    <>
+    <div className="reader-pdf relative h-full w-full">
+      <Worker workerUrl="https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js">
+        <Viewer
+          fileUrl={buffer}
+          plugins={[fullScreenPluginInstance, zoomPluginInstance, getFilePluginInstance, rotatePluginInstance]}
+          enableSmoothScroll
+          defaultScale={SpecialZoomLevel.PageWidth}
+        />
+      </Worker>
 
-      <main className='w-screen h-[90%]  mt-[80px]'>
-
-        <section className={` fixed z-[10] w-screen grid grid-cols-12 ${stateTools ? "h-screen" : null} grid-rows-12 tool`} >
-          {stateTools && (
-            <Rotate direction={RotateDirection.Backward}>
-              {(rotate) => (
-                <Open>
-                  {(open) => (
-                    <Download>
-                      {(getFile) => (
-                        <ZoomOut>
-                          {(zoomOut) => (
-                            <ZoomIn>
-                              {(zoomIn) => (
-                                <EnterFullScreen>
-                                  {(screen) => (
-                                    <Tools click={setTools} fullScreen={screen} zoomIn={zoomIn} zoomOut={zoomOut} download={getFile} newFile={open} rotation={rotate} customRotate={pdfRotate} setCustomRotate={setPdfRotate} />
-                                  )}
-                                </EnterFullScreen>
-                              )}
-                            </ZoomIn>
-                          )}
-                        </ZoomOut>
-                      )}
-                    </Download>
-                  )}
-                </Open>
-              )}
-            </Rotate>
-          )
-          }
-
-        </section>
-        <section className='absolute flex flex-col items-center w-screen z-[1] '>
-          {progVisible && (
-            <div className="h-screen  w-screen fixed backdrop-blur-sm z-[3] top-0 ">
-              <div className="relative flex justify-center top-40  ">
-                <div className="h-10 w-10 border-4 border-r-transparent rounded-full border-[--web-primary-color] animate-spin "></div>
-                <div className=" flex items-center ml-5 text-xl">Processing...</div>
-              </div>
-
-            </div>
-          )}
-        </section>
-        {!progVisible && (
-          <div ref={viewerRef} style={{ transform: pdfRotate.style }} className={`h-screen w-screen scrollbar-hide font-mono text-2xl `} >
-            <Worker workerUrl="https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js">
-              <Viewer fileUrl={buffer} plugins={[fullScreenPluginInstance, zoomPluginInstance, getFilePluginInstance, openPluginInstance, rotatePluginInstance]} enableSmoothScroll onDocumentLoad={handleDocumentLoad} defaultScale={SpecialZoomLevel.PageWidth} />
-            </Worker>
-          </div>
-        )}
-      </main>
-
-    </>
+      <div role="toolbar" aria-label="Document tools"
+        className="fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-zinc-200 bg-white/95 p-1 shadow-lift backdrop-blur">
+        <ZoomOut>{(p) => <ToolButton label="Zoom out" onClick={p.onClick}><HiOutlineMagnifyingGlassMinus /></ToolButton>}</ZoomOut>
+        <span className="min-w-[3.5rem] text-center text-sm font-semibold tabular-nums text-ink">
+          <CurrentScale>{(p) => `${Math.round(p.scale * 100)}%`}</CurrentScale>
+        </span>
+        <ZoomIn>{(p) => <ToolButton label="Zoom in" onClick={p.onClick}><HiOutlineMagnifyingGlassPlus /></ToolButton>}</ZoomIn>
+        <span className="mx-1 h-6 w-px bg-zinc-200" aria-hidden />
+        <Rotate direction={RotateDirection.Forward}>{(p) => <ToolButton label="Rotate pages" onClick={p.onClick}><HiOutlineArrowUturnRight /></ToolButton>}</Rotate>
+        <EnterFullScreen>{(p) => <ToolButton label="Full screen" onClick={p.onClick}><HiOutlineArrowsPointingOut /></ToolButton>}</EnterFullScreen>
+        <Download>{(p) => <ToolButton label="Download" onClick={p.onClick}><HiOutlineArrowDownTray /></ToolButton>}</Download>
+      </div>
+    </div>
   );
 };
 

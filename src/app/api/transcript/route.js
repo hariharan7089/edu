@@ -1,8 +1,11 @@
+import { guard } from "@/app/lib/guard";
 import { NextResponse } from "next/server"
 import { AssemblyAI } from 'assemblyai';
 import { db } from "@/firebase/firebase";
 import { ref,getDownloadURL ,uploadBytesResumable} from "firebase/storage";
 export async function POST(req){
+    const { error: authError } = await guard(req, ["superadmin"]);
+    if (authError) return authError;
     try{
 
         const {URL,fid}=await req.json()

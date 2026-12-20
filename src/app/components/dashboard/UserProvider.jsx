@@ -1,6 +1,7 @@
 'use client'
-import React, { useContext, useEffect, useState } from 'react'
-import { UserContext } from '@/ContextUser'
+import { TableSkeleton } from '../Skeletons'
+import React, { useContext, useEffect, useMemo, useState } from 'react'
+import { UserContext, useMemberGrade } from '@/ContextUser'
 import DataTable, { createTheme } from 'react-data-table-component';
 import { json2csv } from 'json-2-csv';
 import { useSession } from 'next-auth/react';
@@ -27,33 +28,37 @@ const datalist = async ({ standard, school, role }) => {
 }
 
 function UserProvider() {
-    const { navSearch, fetchrole, count, setCount, setExporter, exporter, navGrade } = useContext(UserContext)
+    const { navSearch, fetchrole, count, setCount, setExporter, exporter } = useContext(UserContext)
     const [pulse, setPulse] = useState(false)
     const { data: session } = useSession()
-    const [memberdata, setMemberdata] = useState()
+    const grade = useMemberGrade(session)
+    const [memberdata, setMemberdata] = useState([])
     useEffect(() => {
-        setMemberdata(undefined)
+        if (!session?.user) return
+        let cancelled = false
         setPulse(true)
-        datalist({ standard: navGrade, school: session?.user?.school, role: session?.user?.role }).then((data) => {
-            setMemberdata(data)
+        datalist({ standard: grade, school: session.user.school, role: session.user.role }).then((data) => {
+            if (cancelled) return
+            setMemberdata(Array.isArray(data) ? data : [])
             setPulse(false)
         })
-    }, [count, navGrade])
+        return () => { cancelled = true }
+    }, [count, grade, session?.user?.school, session?.user?.role])
     createTheme('edulearntable', {
         text: {
-            primary: '#000000',
-            secondary: 'gray',
+            primary: '#18181b',
+            secondary: '#71717a',
         },
         background: {
-            default: 'var(--web-container)',
-            hover: 'blue'
+            default: '#ffffff',
+            hover: '#f7f3fb'
         },
         context: {
             background: 'red',
             text: '#FFFFFF',
         },
         divider: {
-            default: '#6c757d27',
+            default: '#f4f4f5',
         },
         action: {
             button: 'red',
@@ -66,18 +71,22 @@ function UserProvider() {
             style: {
                 border: 'none',
                 shadow: 'none',
-                background: 'var(--web-container)',
+                background: '#ffffff',
+                minHeight: '56px',
+                cursor: 'pointer',
                 width: '100%'
             },
         },
         headCells: {
             style: {
-                paddingLeft: '8px', // override the cell padding for head cells
-                paddingRight: '8px',
-                background: 'var(--web-container)',
-                fontWeight: 400,
-                color: "#6c757d",
-                fontSize: "1rem",
+                paddingLeft: '16px',
+                paddingRight: '16px',
+                background: '#fafafa',
+                fontWeight: 600,
+                color: '#71717a',
+                fontSize: '.75rem',
+                textTransform: 'uppercase',
+                letterSpacing: '.05em',
                 width: '100%'
             },
         },
@@ -92,25 +101,42 @@ function UserProvider() {
             name: 'name',
             selector: row => row.name,
             sortable: true,
+            cell: row => (
+                <div className="flex items-center gap-3">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-bold uppercase text-brand-700">{(row.name || '?').charAt(0)}</span>
+                    <span className="font-medium text-ink">{row.name}</span>
+                </div>
+            ),
         },
         {
             name: 'email',
             selector: row => row.email,
         },
         {
-            name: 'standard',
+            name: 'grade',
             selector: row => row.standard,
+            cell: row => <span className="tabular-nums">{row.standard ? `Grade ${row.standard}` : '—'}</span>,
         },
         {
             name: 'role',
             selector: row => row.role,
             sortable: true,
+            cell: row => (
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${row.role === 'teacher' ? 'bg-amber-50 text-amber-700 ring-amber-100' : 'bg-sky-50 text-sky-700 ring-sky-100'}`}>{row.role}</span>
+            ),
         },
     ];
-    const [filterText, setFilterText] = React.useState('');
+    // Rows to show: the loaded list narrowed by the role filter and the search box
+    const filterText = useMemo(() => {
+        const search = (navSearch || '').toLowerCase()
+        return memberdata.filter((m) =>
+            (!fetchrole || m.role === fetchrole) &&
+            (!search || (m.name || '').toLowerCase().includes(search))
+        )
+    }, [memberdata, fetchrole, navSearch])
     useEffect(() => {
         if (exporter == "export") {
-            const exported = json2csv(filterText ? filterText : memberdata)
+            const exported = json2csv(filterText)
             let csvContent = "data:text/csv;charset=utf-8," + exported
             var encodedUri = encodeURI(csvContent);
             const handleDownload = () => {
@@ -123,37 +149,6 @@ function UserProvider() {
             setExporter("false")
         }
     }, [exporter])
-    useEffect(() => {
-        if (fetchrole == 'student') {
-            const studentdata = memberdata.filter((data) => data.role.includes('student'))
-            if (navSearch) {
-                const Navsearch = studentdata.filter((data) => data.name.toLowerCase().includes(navSearch.toLowerCase()))
-                setFilterText(Navsearch)
-            }
-            else {
-                setFilterText(studentdata)
-            }
-        }
-        if (fetchrole == 'teacher') {
-            const teacherdata = memberdata.filter((data) => data.role.includes('teacher'))
-            if (navSearch) {
-                const Navsearch = teacherdata.filter((data) => data.name.toLowerCase().includes(navSearch.toLowerCase()))
-                setFilterText(Navsearch)
-            }
-            else {
-                setFilterText(teacherdata)
-            }
-        }
-    }, [fetchrole, navSearch])
-    useEffect(() => {
-        if (fetchrole == '') {
-            setFilterText(memberdata)
-        }
-        if (navSearch && !fetchrole) {
-            const Searchdata = memberdata.filter((data) => data.name.toLowerCase().includes(navSearch.toLowerCase()))
-            setFilterText(Searchdata)
-        }
-    })
     const hoverstyle = {
         rows: {
             style: {
@@ -211,38 +206,38 @@ function UserProvider() {
         }
     }
     return (
-        <div className='md:w-full w-screen h-fit'>
+        <div className='w-full'>
             {
                 detailpop && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: 'tween', duration: .5 }} className="top-0 left-0 fixed z-[9] h-screen w-screen bg-gray-500/[.5] backdrop-blur-sm grid place-items-center">
-                        <motion.div initial={{ y: 20 }} animate={{ y: 0 }} exit={{ opacity: 20 }} transition={{ type: 'tween', duration: .3, delay: .2 }} className="flex flex-col bg-white md:w-[500px] w-[90%] rounded-lg p-4 border">
-                            <div className="flex justify-between py-2 border-b text-xl">
-                                <button className="" onClick={() => { setDetailpop(false); setdataeditable(false) }}><AiOutlineClose /></button>
-                                <h1 className='text-center font-medium text-gray-800'>Account detail ({selecteddetailpop.role})</h1>
-                                <button className="" onClick={() => setdataeditable(!dataeditable)}><FaRegEdit /></button>
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: 'tween', duration: .5 }} className="fixed inset-0 z-[60] grid place-items-center bg-zinc-900/40 p-4 backdrop-blur-sm">
+                        <motion.div initial={{ y: 20 }} animate={{ y: 0 }} exit={{ opacity: 20 }} transition={{ type: 'tween', duration: .3, delay: .2 }} className="flex w-full max-w-md flex-col rounded-2xl bg-white p-6 shadow-2xl">
+                            <div className="flex items-center justify-between gap-3 border-b border-zinc-100 pb-4 text-lg text-ink-muted">
+                                <button className="grid h-9 w-9 place-items-center rounded-lg hover:bg-zinc-100 hover:text-ink" onClick={() => { setDetailpop(false); setdataeditable(false) }}><AiOutlineClose /></button>
+                                <h1 className='text-center text-base font-bold capitalize text-ink'>Account detail ({selecteddetailpop.role})</h1>
+                                <button className="grid h-9 w-9 place-items-center rounded-lg hover:bg-zinc-100 hover:text-ink" onClick={() => setdataeditable(!dataeditable)}><FaRegEdit /></button>
                             </div>
-                            <form onSubmit={dataeditable ? updaterbyadmin : userremoveConformer} className='w-full flex flex-col gap-4 py-2 pt-4' action="" method="post">
-                                <div className="flex w-full justify-between items-center">
-                                    <label htmlFor="name">Name</label>
+                            <form onSubmit={dataeditable ? updaterbyadmin : userremoveConformer} className='flex w-full flex-col gap-4 pt-5' action="" method="post">
+                                <div className="flex w-full flex-col gap-1.5">
+                                    <label htmlFor="name" className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Name</label>
                                     {
                                         dataeditable ?
-                                            <input type="text" placeholder='name' id='name' name='name' className='bg-gray-200 rounded-lg px-2 py-1 w-[80%]' /> :
-                                            <input type="text" placeholder='name' id='name' name='name' value={selecteddetailpop.name} disabled={!dataeditable} className='w-[80%] rounded-lg px-2 py-1 w-[80%]' />
+                                            <input type="text" placeholder='name' id='name' name='name' className='input' /> :
+                                            <input type="text" placeholder='name' id='name' name='name' value={selecteddetailpop.name} disabled={!dataeditable} className='w-full rounded-xl bg-zinc-50 px-4 py-3 text-sm font-medium text-ink' />
                                     }
                                 </div>
-                                <div className="flex w-full justify-between items-center">
-                                    <label htmlFor="email">Email</label>
+                                <div className="flex w-full flex-col gap-1.5">
+                                    <label htmlFor="email" className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Email</label>
                                     {
                                         dataeditable ?
-                                            <input type="email" placeholder='email' id='email' name="email" className='bg-gray-200 rounded-lg px-2 py-1 w-[80%]' /> :
-                                            <input type="eamil" placeholder='email' id='email' name="email" value={selecteddetailpop.email} disabled={!dataeditable} className='w-[80%] rounded-lg px-2 py-1 w-[80%]' />
+                                            <input type="email" placeholder='email' id='email' name="email" className='input' /> :
+                                            <input type="eamil" placeholder='email' id='email' name="email" value={selecteddetailpop.email} disabled={!dataeditable} className='w-full rounded-xl bg-zinc-50 px-4 py-3 text-sm font-medium text-ink' />
                                     }
                                 </div>
-                                <div className="flex w-full justify-between items-center">
-                                    <label htmlFor="school">Grade</label>
+                                <div className="flex w-full flex-col gap-1.5">
+                                    <label htmlFor="school" className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Grade</label>
                                     {
                                         dataeditable ?
-                                            <select className='w-[80%] rounded-lg px-2 py-1 w-[80%]' defaultValue={selecteddetailpop.standard} name="grade" id="grade">
+                                            <select className='w-full rounded-xl bg-zinc-50 px-4 py-3 text-sm font-medium text-ink' defaultValue={selecteddetailpop.standard} name="grade" id="grade">
                                                 <option value="">update grade</option>
                                                 {
                                                     grades.map((item, i) => {
@@ -250,17 +245,17 @@ function UserProvider() {
                                                     })
                                                 }
                                             </select> :
-                                            <p className='w-[80%] rounded-lg px-2 py-1 w-[80%]'>Grade {selecteddetailpop.standard}</p>
+                                            <p className='w-full rounded-xl bg-zinc-50 px-4 py-3 text-sm font-medium text-ink'>Grade {selecteddetailpop.standard}</p>
                                     }
                                 </div>
                                 {
                                     dataeditable && (
-                                        <button type='submit' className='w-full p-2 bg-yellow-200 rounded-lg'>Update Account</button>
+                                        <button type='submit' className='btn-primary mt-1 w-full py-3'>Update Account</button>
                                     )
                                 }
                                 {
                                     !dataeditable && (
-                                        <button type='submit' className='w-full p-2 bg-red-200 rounded-lg'>Remove Account</button>
+                                        <button type='submit' className='mt-1 w-full rounded-xl bg-red-50 py-3 text-sm font-semibold text-red-600 ring-1 ring-inset ring-red-100 transition hover:bg-red-100'>Remove Account</button>
                                     )
                                 }
                             </form>
@@ -270,29 +265,30 @@ function UserProvider() {
             }
             {
                 removeConformer && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: 'tween', duration: .5 }} className="top-0 left-0 fixed z-[9] h-screen w-screen bg-gray-500/[.5] backdrop-blur-sm grid place-items-center">
-                        <motion.div initial={{ y: 20 }} animate={{ y: 0 }} exit={{ opacity: 20 }} transition={{ type: 'tween', duration: .3, delay: .2 }} className="flex flex-col bg-white md:w-[500px] w-[90%] rounded-lg p-4 border">
-                            <div className="flex justify-between py-2 border-b text-xl">
-                                <h1 className='text-center font-medium text-gray-800'>Conformation({selecteddetailpop.role})</h1>
-                                <button className='text-red-500 text-md' onClick={() => { setRemoveConformer(false); setDetailpop(true) }}>Cancel</button>
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ type: 'tween', duration: .5 }} className="fixed inset-0 z-[60] grid place-items-center bg-zinc-900/40 p-4 backdrop-blur-sm">
+                        <motion.div initial={{ y: 20 }} animate={{ y: 0 }} exit={{ opacity: 20 }} transition={{ type: 'tween', duration: .3, delay: .2 }} className="flex w-full max-w-md flex-col rounded-2xl bg-white p-6 shadow-2xl">
+                            <div className="flex items-center justify-between gap-3 border-b border-zinc-100 pb-4 text-lg text-ink-muted">
+                                <h1 className='text-center text-base font-bold capitalize text-ink'>Confirm removal ({selecteddetailpop.role})</h1>
+                                <button className='btn-ghost' onClick={() => { setRemoveConformer(false); setDetailpop(true) }}>Cancel</button>
                             </div>
                             {
                                 (selecteddetailpop.role == "teacher") && (
-                                    <p className='font-light text-sm text-gray-700 py-2'>Warning removing account <strong>{selecteddetailpop.email}</strong> will terminate <strong>user</strong> belong to {selecteddetailpop.school} school. click conform to remove</p>
+                                    <p className='my-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-100'>Warning removing account <strong>{selecteddetailpop.email}</strong> will terminate <strong>user</strong> belong to {selecteddetailpop.school} school. click conform to remove</p>
                                 )
                             }
                             {
                                 (selecteddetailpop.role == "student") && (
-                                    <p className='font-light text-sm text-gray-700 py-2'>Warning removing account <strong>{selecteddetailpop.email}</strong> will terminate <strong>user</strong> belong to {selecteddetailpop.school} school. click conform to remove</p>
+                                    <p className='my-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-100'>Warning removing account <strong>{selecteddetailpop.email}</strong> will terminate <strong>user</strong> belong to {selecteddetailpop.school} school. click conform to remove</p>
                                 )
                             }
-                            <button onClick={removerbyadmin} className='w-full p-2 text-white rounded-lg bg-red-400' disabled={removeanime}>{removeanime ? 'deleting...' : 'Conform'}</button>
+                            <button onClick={removerbyadmin} className='w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white transition hover:bg-red-700' disabled={removeanime}>{removeanime ? 'deleting...' : 'Confirm removal'}</button>
                         </motion.div>
                     </motion.div>
                 )
             }
             {
                 (pulse) ? <Pulsecomponent /> :
+                    <div className="card overflow-hidden">
                     <DataTable columns={columns} data={filterText} direction="auto"
                         fixedHeaderScrollHeight="100%"
                         pagination
@@ -305,6 +301,7 @@ function UserProvider() {
                         highlightOnHover={hoverstyle}
                         onRowClicked={RowSelected}
                     />
+                    </div>
             }
         </div>
     )
@@ -313,18 +310,4 @@ function UserProvider() {
 export default UserProvider
 
 
-const Pulsecomponent = () => {
-    return (
-        <div className="md:w-full md:relative absolute left-0 w-screen py-2 px-2 animate-pulse flex flex-col gap-4">
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-            <div className="row px-2 py-5 bg-gray-200 w-full rounded-lg"></div>
-        </div>
-    )
-}
+const Pulsecomponent = () => <TableSkeleton />

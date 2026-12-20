@@ -1,189 +1,195 @@
 'use client'
 import { AnimatePresence, motion } from 'framer-motion'
-import React, { useContext, useEffect, useRef, useState } from 'react'
-import { AiOutlinePlus } from 'react-icons/ai'
+import React, { useContext, useEffect, useRef, useState, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { adminnavlinks, superadminnavlinks } from './Navjson'
-import { IoIosLogOut } from "react-icons/io";
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { UserContext } from '@/ContextUser'
 import ManualAdder from '../adduser/ManualAdder'
 import OrganiserManualAdder from '../adduser/OrganiserManualAdder'
 import { signOut, useSession } from 'next-auth/react'
-import { IoSchoolOutline } from 'react-icons/io5'
-import { MdOutlineManageAccounts } from 'react-icons/md'
+import { HiOutlinePlus, HiOutlineUserPlus, HiOutlineInboxArrowDown, HiOutlineBuildingOffice2, HiOutlineUserCircle, HiOutlineArrowRightOnRectangle, HiChevronDown } from 'react-icons/hi2'
 import Accountinformation from '../dashboard/AccountInformation'
 import SchoolInformation from '../dashboard/Schoolinformation'
 import MemberRequestPage from '../dashboard/MemberRequestCom'
 import OraganizerRequestPage from '../dashboard/OrganizerRequestCom'
-function SideNav() {
+
+/**
+ * Dashboard sidebar for admin / teacher / superadmin.
+ * `mobile` renders it as an overlay drawer that closes after navigation.
+ */
+function SideNav({ mobile = false }) {
     const [addmember, setAddmember] = useState(false)
     const menuref = useRef();
     const menulistref = useRef();
     const path = usePathname();
-    const { nav, setnav, addmanually, setAddmanually, toggleRequest, setToggleRequest, showAccInfo, setShowAccInfo, showsklinfo, setShowSklInfo } = useContext(UserContext)
-    const [addorganisermanually, setaddorganisermanually] = useState(false)
-    const anime = (variants) => {
-        return {
-            initial: 'initial',
-            animate: 'enter',
-            exit: 'exit',
-            variants
-        }
-    }
-    const addervariant = {
-        initial: {
-            height: 0,
-        },
-        enter: {
-            height: "75px",
-            transition: {
-                duration: .1,
-                ease: 'linear',
-            }
-        },
-        exit: {
-            height: 0,
-            transition: {
-                duration: .1,
-                ease: 'linear',
-            }
-        },
-    }
-    const navvarient = {
-        initial: {
-            width: 0,
-        },
-        enter: {
-            width: "250px",
-            transition: {
-                duration: .3,
-                ease: 'easeIn',
-            }
-        },
-        exit: {
-            width: 0,
-            transition: {
-                duration: .2,
-                ease: 'easeIn',
-            }
-        },
-    }
+    const { nav, setnav, addmanually, setAddmanually, setCount, toggleRequest, setToggleRequest, showAccInfo, setShowAccInfo, showsklinfo, setShowSklInfo } = useContext(UserContext)
+    // Close the add form and reload the member list so a new account shows up
+    const closeAdder = useCallback(() => { setAddmanually(false); setCount((c) => c + 1) }, [setAddmanually, setCount])
+    const { data: session, status } = useSession();
+    const role = session?.user?.role
+    const isSuperadmin = role === 'superadmin'
+    const isSchoolStaff = role === 'admin' || role === 'teacher'
+    const links = isSchoolStaff ? adminnavlinks : superadminnavlinks
+
+    const [mounted, setMounted] = useState(false)
+    const [isWide, setIsWide] = useState(true)
     useEffect(() => {
-        let handler = (e) => {
-            try {
-                if (!menulistref.current.contains(e.target) && !menuref.current.contains(e.target)) {
-                    setAddmember(false)
-                }
-            } catch (error) {
-                return
+        setMounted(true)
+        const mq = window.matchMedia('(min-width: 768px)')
+        const update = () => setIsWide(mq.matches)
+        update()
+        mq.addEventListener('change', update)
+        return () => mq.removeEventListener('change', update)
+    }, [])
+
+    useEffect(() => {
+        const handler = (e) => {
+            if (menulistref.current && menuref.current && !menulistref.current.contains(e.target) && !menuref.current.contains(e.target)) {
+                setAddmember(false)
             }
         }
         window.addEventListener('click', handler)
-    })
-    const { data: session, loading } = useSession();
-    return (
-        <motion.div animate={nav ? 'enter' : 'exit'} exit={"exit"} variants={navvarient} className='h-full flex z-[4] relative left-0 justify-end bg-[--web-container]'>
-            <div className="flex min-w-[250px] h-full border-r border-gray-200/[.4]">
-                <div className="relative flex flex-col items-center w-full gap-4 px-2 py-2">
-                    <button ref={menuref} onClick={() => setAddmember(!addmember)} className='flex items-center justify-center bg-white  text-gray-800 shadow-sm shadow-[--web-primary-color] py-2 rounded w-full'>
-                        <AiOutlinePlus className='text-xl' />
-                        <p>{loading ? "loading..." : (session?.user?.role == 'superadmin') ? "Add Organizers" : "Add Members"}</p>
+        return () => window.removeEventListener('click', handler)
+    }, [])
+
+    const closeIfMobile = () => { if (mobile) setnav(false) }
+
+    const sidebar = (
+        <div className="flex h-full w-[260px] flex-col border-r border-zinc-200/70 bg-white">
+            <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
+                {/* Primary action */}
+                <div className="relative mb-3">
+                    <button ref={menuref} onClick={() => setAddmember(!addmember)} className='btn-primary w-full justify-between py-3'>
+                        <span className="flex items-center gap-2">
+                            <HiOutlinePlus className='text-lg' />
+                            {status === 'loading' ? "Loading…" : isSuperadmin ? "Add organizers" : "Add members"}
+                        </span>
+                        <HiChevronDown className={`transition-transform ${addmember ? 'rotate-180' : ''}`} />
                     </button>
-                    <AnimatePresence mode='wait'>
-                        {
-                            addmember && (
-                                <motion.div {...anime(addervariant)} ref={menulistref} className="flex flex-col overflow-hidden justify-end bg-gray-200/[.5] text-gray-800 border rounded w-full ">
-                                    <div className="flex flex-col items-center justify-center py-2 h-fit gap-2">
-                                        <button onClick={() => setAddmanually(true)}>Add Manually</button>
-                                        <AnimatePresence mode='wait'>
-                                            {
-                                                session?.user?.role == "superadmin" ? addmanually && (<OrganiserManualAdder close={setAddmanually} />) : addmanually && (<ManualAdder close={setAddmanually} />)
-                                            }
-                                        </AnimatePresence>
-                                        <button onClick={() => setToggleRequest(true)}>Request</button>
-                                        <AnimatePresence mode='wait'>
-                                            {
-                                                toggleRequest && (session?.user?.role === 'superadmin' ? <OraganizerRequestPage /> : <MemberRequestPage />)
-                                            }
-                                        </AnimatePresence>
-                                    </div>
-                                </motion.div>
-                            )
-                        }
+                    <AnimatePresence>
+                        {addmember && (
+                            <motion.div
+                                ref={menulistref}
+                                initial={{ opacity: 0, y: -6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -6 }}
+                                transition={{ duration: .15 }}
+                                className="card mt-2 flex flex-col gap-1 p-1.5"
+                            >
+                                <button onClick={() => { setAddmanually(true); closeIfMobile() }} className="nav-item">
+                                    <HiOutlineUserPlus className="text-lg" /> Add manually
+                                </button>
+                                <button onClick={() => { setToggleRequest(true); closeIfMobile() }} className="nav-item">
+                                    <HiOutlineInboxArrowDown className="text-lg" /> Requests
+                                </button>
+                            </motion.div>
+                        )}
                     </AnimatePresence>
-                    {
-                        (session?.user?.role == "admin" || session?.user?.role == "teacher") ? adminnavlinks.map((items) => {
-                            if (path == items.path) {
-                                return <Link
-                                    href={items.path}
-                                    key={items.label}
-                                    className='text-md bg-[--web-primary-color] flex items-center justify-start gap-2 px-4 text-white w-full py-2 text-center rounded'
-                                >
-                                    {items.icon}
-                                    {items.label}
-                                </Link>
-                            } else {
-                                return <Link
-                                    href={items.path}
-                                    key={items.label}
-                                    className='text-md hover:bg-gray-200/[.5] flex items-center justify-start gap-2 px-4 text-gray-800 w-full py-2 text-center rounded'
-                                >
-                                    {items.icon}
-                                    {items.label}
-                                </Link>
-                            }
-                        }) : superadminnavlinks.map((items) => {
-                            if (path == items.path) {
-                                return <Link
-                                    href={items.path}
-                                    key={items.label}
-                                    className='text-md bg-[--web-primary-color] flex items-center justify-start gap-2 px-4 text-white w-full py-2 text-center rounded'
-                                >
-                                    {items.icon}
-                                    {items.label}
-                                </Link>
-                            } else {
-                                return <Link
-                                    href={items.path}
-                                    key={items.label}
-                                    className='text-md hover:bg-gray-200/[.5] flex items-center justify-start gap-2 px-4 text-gray-800 w-full py-2 text-center rounded'
-                                >
-                                    {items.icon}
-                                    {items.label}
-                                </Link>
-                            }
-                        })
-                    }
-                    {
-                        (session?.user?.role == "admin" || session?.user?.role == "teacher") && (
-                            <button onClick={() => setShowSklInfo(true)} className='text-md hover:bg-gray-200/[.5] flex items-center justify-start gap-2 px-4 text-gray-800 w-full py-2 text-center rounded'>
-                                <IoSchoolOutline className='text-xl' /><p>School Information</p>
-                            </button>
-                        )
-                    }
-                    {
-                        showsklinfo && (
-                            <SchoolInformation />
-                        )
-                    }
-                    <button onClick={() => setShowAccInfo(true)} className='text-md hover:bg-gray-200/[.5] flex items-center justify-start gap-2 px-4 text-gray-800 w-full py-2 text-center rounded'>
-                        <MdOutlineManageAccounts className='text-xl' /><p>Account Information</p>
+                </div>
+
+                <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Workspace</p>
+                {links.map((items) => (
+                    <Link
+                        href={items.path}
+                        key={items.label}
+                        onClick={closeIfMobile}
+                        className={path == items.path ? 'nav-item-active' : 'nav-item'}
+                    >
+                        {items.icon}
+                        {items.label}
+                    </Link>
+                ))}
+
+                <p className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Settings</p>
+                {isSchoolStaff && (
+                    <button onClick={() => { setShowSklInfo(true); closeIfMobile() }} className='nav-item'>
+                        <HiOutlineBuildingOffice2 className='text-xl' /> School information
                     </button>
-                    <AnimatePresence mode='wait'>
-                        {
-                            showAccInfo && (
-                                <Accountinformation />
-                            )
-                        }
-                    </AnimatePresence>
-                    <button onClick={() => signOut({callbackUrl:`${window.location.origin}/signin`})} className='text-md hover:bg-gray-200/[.5] flex items-center justify-start gap-2 px-4 text-gray-800 w-full py-2 text-center rounded'>
-                        <IoIosLogOut className='text-xl' />
-                        <p>Logout</p>
+                )}
+                <button onClick={() => { setShowAccInfo(true); closeIfMobile() }} className='nav-item'>
+                    <HiOutlineUserCircle className='text-xl' /> Account information
+                </button>
+            </div>
+
+            {/* User card */}
+            <div className="border-t border-zinc-200/70 p-3">
+                <div className="flex items-center gap-3 rounded-xl p-2">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-500 text-sm font-bold uppercase text-white">
+                        {(session?.user?.name || session?.user?.email || '?').charAt(0)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-ink">{session?.user?.name || 'Account'}</p>
+                        <p className="truncate text-xs capitalize text-ink-muted">{role || '—'}</p>
+                    </div>
+                    <button
+                        onClick={() => signOut({ callbackUrl: `${window.location.origin}/signin` })}
+                        aria-label="Log out"
+                        title="Log out"
+                        className="grid h-9 w-9 place-items-center rounded-lg text-xl text-ink-muted transition hover:bg-red-50 hover:text-red-600"
+                    >
+                        <HiOutlineArrowRightOnRectangle />
                     </button>
                 </div>
             </div>
-        </motion.div>
+        </div>
+    )
+
+    // Modals opened from the sidebar. Rendered in a portal on <body> so they sit above
+    // the sidebar and page content. Only the desktop instance renders them on wide
+    // screens and only the mobile instance on narrow ones, so they never appear twice.
+    const modals = (
+        <div className="relative z-[60]">
+            <AnimatePresence mode='wait'>
+                {addmanually && (isSuperadmin ? <OrganiserManualAdder close={closeAdder} /> : <ManualAdder close={closeAdder} />)}
+            </AnimatePresence>
+            <AnimatePresence mode='wait'>
+                {toggleRequest && (isSuperadmin ? <OraganizerRequestPage /> : <MemberRequestPage />)}
+            </AnimatePresence>
+            {showsklinfo && <SchoolInformation />}
+            <AnimatePresence mode='wait'>
+                {showAccInfo && <Accountinformation />}
+            </AnimatePresence>
+        </div>
+    )
+
+    return (
+        <>
+            {mounted && isWide === !mobile && createPortal(modals, document.body)}
+
+            {mobile ? (
+                <AnimatePresence>
+                    {nav === true && (
+                        <>
+                            <motion.div
+                                key="scrim"
+                                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                onClick={() => setnav(false)}
+                                className="fixed inset-0 top-16 z-[7] bg-zinc-900/30 backdrop-blur-sm"
+                            />
+                            <motion.aside
+                                key="drawer"
+                                initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
+                                transition={{ type: 'tween', duration: .25, ease: 'easeOut' }}
+                                className="fixed bottom-0 left-0 top-16 z-[8] shadow-2xl"
+                            >
+                                {sidebar}
+                            </motion.aside>
+                        </>
+                    )}
+                </AnimatePresence>
+            ) : (
+                <motion.aside
+                    initial={false}
+                    animate={{ width: nav === false ? 0 : 260 }}
+                    transition={{ duration: .25, ease: 'easeOut' }}
+                    className="relative z-[4] h-full overflow-hidden"
+                >
+                    {sidebar}
+                </motion.aside>
+            )}
+        </>
     )
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { IoIosCloseCircleOutline } from 'react-icons/io'
 import { motion } from 'framer-motion'
+import CreatedNotice from './CreatedNotice'
 const grades = [
 	{
 		label: 'grade 1',
@@ -58,8 +59,7 @@ function ManualAdder({ close }) {
 	const [about, setAbout] = useState('')
 	const [error, setError] = useState('')
 	const [saloader, setsaloader] = useState(false)
-	const password = 'Admin@1234'
-	const role = "admin"
+	const [created, setCreated] = useState(null)
 	const inner = useRef()
 	const SignUpHandler = async (e) => {
 		e.preventDefault()
@@ -101,62 +101,61 @@ function ManualAdder({ close }) {
 				headers: {
 					"Content-Type": 'application/json'
 				},
-				body: JSON.stringify({ name: name.toLowerCase(), email, password, role, school: school.toLowerCase(), about })
+				body: JSON.stringify({ name: name.toLowerCase(), email, school: school.toLowerCase(), about })
 			})
+			const data = await res.json().catch(() => ({}))
 			if (res.ok) {
-				const form = await e.target;
-				setsaloader(false)
-				form.reset();
-				close(false)
-				return
+				setError('')
+				setCreated({ name, email, tempPassword: data.tempPassword, emailed: data.emailed })
+			} else {
+				setError(data.message || "Couldn't add the school.")
 			}
 		} catch (error) {
+			setError("Couldn't add the school.")
+		} finally {
+			setsaloader(false)
 		}
 	}
 	useEffect(() => {
-		let handler = (e) => {
-			try {
-				if (!inner.current.contains(e.target)) {
-					close(false)
-				}
-			} catch (error) {
-
-			}
+		const handler = (e) => {
+			if (inner.current && !inner.current.contains(e.target)) close(false)
 		}
 		window.addEventListener('mousedown', handler)
-	})
+		return () => window.removeEventListener('mousedown', handler)
+	}, [close])
 	return (
-		<motion.div initial={{ opacity: .4 }} animate={{ opacity: 1 }} transition={{ type: 's pring', duration: .5 }} exit={{ opacity: 0 }} className='fixed top-0 left-0 h-full w-full bg-gray-600/[.6] grid place-items-center'>
+		<motion.div initial={{ opacity: .4 }} animate={{ opacity: 1 }} transition={{ type: 'spring', duration: .5 }} exit={{ opacity: 0 }} className='fixed inset-0 grid place-items-center bg-zinc-900/40 p-4 backdrop-blur-sm'>
 			<div className="absolute top-0">
 				{
 					error && (
-						<motion.p initial={{ opacity: .5, y: '-40px' }} animate={{ opacity: 1, y: '0px' }} transition={{ type: 'spring', duration: .5 }} className='text-red-400 bg-white px-4 py-2 border-b rounded-lg border-red-500'>{error}</motion.p>
+						<motion.p initial={{ opacity: .5, y: '-40px' }} animate={{ opacity: 1, y: '0px' }} transition={{ type: 'spring', duration: .5 }} className='mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600 shadow-soft'>{error}</motion.p>
 					)
 				}
 			</div>
-			<motion.div initial={{ scale: .7, opacity: .4 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', duration: .5 }} exit={{ scale: .7, opacity: 0 }} ref={inner} className="md:w-1/2 h-fit overflow-y-scroll bg-white rounded-lg flex flex-col p-2 py-4">
-				<IoIosCloseCircleOutline className='text-2xl' onClick={() => close(false)} />
-				<h1 className='text-center text-xl text-gray-700 font-medium py-2'>Add Organizer Manually</h1>
-				<form onSubmit={SignUpHandler} action="" className='px-5 flex flex-col gap-4' method="post">
-					<div className="flex justify-between gap-4 items-center w-full ">
-						<label className='text-xl' htmlFor="name">Name</label>
-						<input onChange={(e) => { setName(e.target.value) }} className='w-[80%] text-sm text-gray-700 outline-none bg-gray-200 p-2 rounded-lg' type="text" required placeholder='name' id='name' />
+			<motion.div initial={{ scale: .7, opacity: .4 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', duration: .5 }} exit={{ scale: .7, opacity: 0 }} ref={inner} className="relative flex h-fit max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+				<button type='button' aria-label='Close' onClick={() => close(false)} className='absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-lg text-2xl text-ink-muted hover:bg-zinc-100 hover:text-ink'><IoIosCloseCircleOutline /></button>
+				<h1 className='pb-5 pr-10 text-xl font-bold tracking-tight text-ink'>Add Organizer Manually</h1>
+				{created ? <CreatedNotice result={created} onDone={() => close(false)} /> :
+				<form onSubmit={SignUpHandler} action="" className='flex flex-col gap-4' method="post">
+					<div className="flex w-full flex-col gap-1.5">
+						<label className='text-sm font-medium text-ink' htmlFor="name">Name</label>
+						<input onChange={(e) => { setName(e.target.value) }} className='input' type="text" required placeholder='name' id='name' />
 					</div>
-					<div className="flex justify-between gap-4 items-center w-full ">
-						<label className='text-xl' htmlFor="email">Email</label>
-						<input onChange={(e) => { setEmail(e.target.value) }} className='w-[80%] text-sm text-gray-700 outline-none bg-gray-200 p-2 rounded-lg' type="email" required placeholder='Email' id='email' />
+					<div className="flex w-full flex-col gap-1.5">
+						<label className='text-sm font-medium text-ink' htmlFor="email">Email</label>
+						<input onChange={(e) => { setEmail(e.target.value) }} className='input' type="email" required placeholder='Email' id='email' />
 					</div>
-					<div className="flex justify-between gap-4 items-center w-full ">
-						<label className='text-xl' htmlFor="school">School</label>
-						<input onChange={(e) => { setSchool(e.target.value) }} className='w-[80%] text-sm text-gray-700 outline-none bg-gray-200 p-2 rounded-lg' type="text" required placeholder='school name' id='school' />
+					<div className="flex w-full flex-col gap-1.5">
+						<label className='text-sm font-medium text-ink' htmlFor="school">School</label>
+						<input onChange={(e) => { setSchool(e.target.value) }} className='input' type="text" required placeholder='school name' id='school' />
 					</div>
-					<div className="flex justify-between gap-4 items-center w-full ">
-						<label className='text-xl' htmlFor="about">About</label>
-						<input onChange={(e) => { setAbout(e.target.value) }} className='w-[80%] text-sm text-gray-700 outline-none bg-gray-200 p-2 rounded-lg' type="text" required placeholder='eg. principal , correspondent.....' id='school' />
+					<div className="flex w-full flex-col gap-1.5">
+						<label className='text-sm font-medium text-ink' htmlFor="about">About</label>
+						<input onChange={(e) => { setAbout(e.target.value) }} className='input' type="text" required placeholder='eg. principal , correspondent.....' id='school' />
 					</div>
-					<button type='submit' className='w-full mt-2 py-2 bg-[--web-primary-color] rounded-lg text-white tracking-wide'>{saloader ? "processing.." : 'Add Organiser'}</button>
-					<p className='text-[12px] font-light text-gray-700'>Note: By Default the password is set to "Admin@1234"</p>
-				</form>
+					<button type='submit' className='btn-primary mt-2 w-full py-3'>{saloader ? "processing.." : 'Add Organiser'}</button>
+					<p className='rounded-xl bg-zinc-50 px-3 py-2 text-xs text-ink-muted'>We'll create a temporary password and email it to the new school admin.</p>
+				</form>}
 			</motion.div>
 		</motion.div>
 	)

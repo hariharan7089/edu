@@ -1,8 +1,11 @@
+import { guard } from "@/app/lib/guard";
 import { NextResponse } from 'next/server'
 import { taskinitiator } from './taskinitiator';
 import { connectMongoBD } from "@/app/lib/mongodb";
 import { fileStatus } from "@/app/models/status";
 export async function POST(req) {
+    const { error: authError } = await guard(req, ["superadmin"]);
+    if (authError) return authError;
 
     try {
         const { data } = await req.json()

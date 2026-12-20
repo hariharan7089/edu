@@ -77,36 +77,49 @@ const MemberRequestPage = () => {
         setselectedAccountFromRequest(id)
     };
     return (
-        <div className='w-screen h-screen top-0 left-0 fixed z-8 bg-white'>
-            <div className="flex items-center justify-between py-2 px-4">
-                <button className="font-bold flex items-center justify-center text-gray-600 text-md" onClick={() => { setToggleRequest(false); }}>
-                    <AiOutlineLeft />Back
+        <div onClick={() => setToggleRequest(false)} className='fixed inset-0 grid place-items-center bg-zinc-900/40 p-4 backdrop-blur-sm'>
+        <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className='flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl'>
+            <div className="flex items-center justify-between gap-4 border-b border-zinc-100 p-5">
+                <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pending approval</p>
+                    <h1 className="text-lg font-bold text-ink">Member Requests</h1>
+                </div>
+                <button aria-label="Close" onClick={() => { setToggleRequest(false); }} className="grid h-9 w-9 place-items-center rounded-lg text-xl text-ink-muted hover:bg-zinc-100 hover:text-ink">
+                    <AiOutlineCloseCircle />
                 </button>
-                <h1 className="text-2xl font-bold text-gray-900">Member Requests</h1>
-                <div className=""></div>
             </div>
-            <div className="flex flex-col gap-2 w-full px-4 mt-4 overflow-y-scroll scrollbar-hide">
+            <div className="flex w-full flex-col gap-2 overflow-y-auto p-4">
                 {
                     error && (
-                        <p className='text-sm font-light text-gray-800 text-center'>{error}</p>
+                        <p className='rounded-xl bg-zinc-50 px-4 py-10 text-center text-sm text-ink-muted'>{error}</p>
                     )
                 }
+                {Array.isArray(memberRequesthandler) && memberRequesthandler.filter(Boolean).length === 0 && !error && (
+                    <div className='flex flex-col items-center gap-2 py-12 text-center'>
+                        <span className='grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-2xl text-emerald-600'><AiOutlineCheckCircle /></span>
+                        <p className='font-semibold text-ink'>You're all caught up</p>
+                        <p className='text-sm text-ink-muted'>New requests will show up here.</p>
+                    </div>
+                )}
                 {
                     !memberRequesthandler ? "" : memberRequesthandler.map((request, i) => {
                         if (request) {
-                            return <div key={request._id} className="shadow-md rounded-lg p-4 cursor-pointer h-fit">
+                            return <div key={request._id} className="cursor-pointer rounded-xl border border-zinc-200/70 bg-white p-2 transition hover:border-zinc-300 hover:shadow-soft">
                                 <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-6 w-full px-2 py-2" onClick={() => { toggleShowAccInfo(i) }}>
-                                        <p className="font-bold">{request.name}</p>
-                                        <p className="text-sm text-gray-500">{request.schoolname}</p>
+                                    <div className="flex w-full min-w-0 items-center gap-3 px-2 py-2" onClick={() => { toggleShowAccInfo(i) }}>
+                                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-bold uppercase text-brand-700">{(request.name || '?').charAt(0)}</span>
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold text-ink">{request.name}</p>
+                                            <p className="truncate text-xs text-ink-muted">{request.schoolname}</p>
+                                        </div>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <div className="flex py-2">
-                                            <button onClick={() => handleAccept(request._id)} className="px-2 py-1 rounded ">
-                                                <AiOutlineCheckCircle className="text-green-500" />
+                                        <div className="flex gap-2 py-2 pr-2">
+                                            <button onClick={() => handleAccept(request._id)} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-100 hover:bg-emerald-100">
+                                                <AiOutlineCheckCircle /> Accept
                                             </button>
-                                            <button onClick={() => handleDecline(request._id)} className="px-2 py-1 rounded">
-                                                <AiOutlineCloseCircle className="text-red-500" />
+                                            <button onClick={() => handleDecline(request._id)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 ring-1 ring-inset ring-red-100 hover:bg-red-50">
+                                                <AiOutlineCloseCircle /> Decline
                                             </button>
                                         </div>
                                     </div>
@@ -116,22 +129,22 @@ const MemberRequestPage = () => {
                                     animate={{ opacity: 1, height: selectedAccountFromRequest === i ? "fit-content" : 0 }}
                                     className="overflow-hidden"
                                 >
-                                    <div className="flex flex-col gap-1">
-                                        <div className="w-full flex items-center gap-4">
-                                            <p className="w-[200px]">Email</p>:
-                                            <p className="w-full">{request.email}</p>
+                                    <div className="mx-2 mb-2 grid gap-2 rounded-xl bg-zinc-50 p-3 text-sm">
+                                        <div className="flex w-full items-start gap-4">
+<p className="w-28 shrink-0 text-ink-muted">Email</p>
+<p className="w-full font-medium text-ink">{request.email}</p>
                                         </div>
-                                        <div className="w-full flex items-center gap-4">
-                                            <p className="w-[200px]">User Type</p>:
-                                            <p className="w-full">{request.role}</p>
+                                        <div className="flex w-full items-start gap-4">
+<p className="w-28 shrink-0 text-ink-muted">User Type</p>
+<p className="w-full font-medium text-ink">{request.role}</p>
                                         </div>
-                                        <div className="w-full flex items-center gap-4">
-                                            <p className="w-[200px]">Grade</p>:
-                                            <p className="w-full">Grade {request.grade}</p>
+                                        <div className="flex w-full items-start gap-4">
+<p className="w-28 shrink-0 text-ink-muted">Grade</p>
+<p className="w-full font-medium text-ink">Grade {request.grade}</p>
                                         </div>
-                                        <div className="w-full flex items-center gap-4">
-                                            <p className="w-[200px]">Description</p>:
-                                            <p className="w-full">{request.description}</p>
+                                        <div className="flex w-full items-start gap-4">
+<p className="w-28 shrink-0 text-ink-muted">Description</p>
+<p className="w-full font-medium text-ink">{request.description}</p>
                                         </div>
                                     </div>
                                 </motion.div>
@@ -142,6 +155,7 @@ const MemberRequestPage = () => {
                     })
                 }
             </div>
+        </div>
         </div>
     );
 };

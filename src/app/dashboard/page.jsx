@@ -3,14 +3,13 @@ import React, { useContext } from 'react'
 import MainDash from '../components/dashboard/MainDash'
 import UserProvider from '../components/dashboard/UserProvider'
 import { useSession } from 'next-auth/react'
-import LoaderPage from '../components/loader/LoadingPage'
 import SuperAdminMembers from '../components/dashboard/SuperAdminMembers'
 function page() {
-  const { data: session, loading } = useSession();
+  const { data: session } = useSession();
   return (
     <>
       {
-        loading ? <LoaderPage /> :
+        
           <>
             {
               (session?.user?.role == "superadmin") && (
@@ -30,7 +29,11 @@ function page() {
             {
               (session?.user?.role == "student") && (
                 <>
-                  <p className='text-center py-4 px-4 text-red-500 text-2xl'>Restricted Page</p>
+                  <div className='card mx-auto mt-10 flex max-w-md flex-col items-center gap-3 px-6 py-12 text-center'>
+                    <p className='text-lg font-bold text-ink'>This page is for school staff</p>
+                    <p className='text-sm text-ink-muted'>Your study material is in your library.</p>
+                    <a href='/dashboard/library' className='btn-primary mt-2'>Go to my library</a>
+                  </div>
                 </>
               )
             }

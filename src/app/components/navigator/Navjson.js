@@ -60,7 +60,7 @@ export const adminnavlinks = [
         icon:<PiUsersLight className='text-xl' />
     },
     {
-        label:"Sharded Library",
+        label:"Shared Library",
         path:'/dashboard/library',
         icon:<VscLibrary  className='text-xl'/>
     },
@@ -72,7 +72,7 @@ export const superadminnavlinks = [
         icon:<PiUsersLight className='text-xl' />
     },
     {
-        label:"Sharded Library",
+        label:"Shared Library",
         path:'/dashboard/library',
         icon:<VscLibrary  className='text-xl'/>
     },

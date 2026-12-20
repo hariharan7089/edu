@@ -1,15 +1,11 @@
-import { connectMongoBD } from "@/app/lib/mongodb";
 import User from "@/app/models/user";
 import { NextResponse } from "next/server";
+import { guard } from "@/app/lib/guard";
 
+// Every account except superadmins (superadmin only).
 export async function PUT(req) {
-    const {reqfrom} = await req.json();
-    if(reqfrom == "superadmin"){
-        connectMongoBD();
-        let datalist = await User.find({role: { $nin: ['superadmin'] }})
-        return NextResponse.json( datalist ,{ status: '200' })
-    }
-    else{
-        return NextResponse.json({error:"Access denied"},{status:500})
-    }
+    const { error } = await guard(req, ['superadmin']);
+    if (error) return error;
+    const datalist = await User.find({ role: { $nin: ['superadmin'] } }).select('-password')
+    return NextResponse.json(datalist, { status: 200 })
 }

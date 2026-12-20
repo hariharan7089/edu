@@ -1,77 +1,18 @@
-import { mailOption, transporter } from '@/app/components/mailcomponent/nodemailer';
+import { NextResponse } from "next/server";
+import { guard } from "@/app/lib/guard";
+import { sendEmail, siteUrl } from "@/app/lib/email";
+
+// Email the signed-in user a link to the change-password page.
 export async function POST(req) {
-    try {
-        const { id, email, name } = await req.json()
-        const data = await transporter.sendMail({
-            ...mailOption,
-            to: email,
-            subject: 'change Password',
-            html: `
-            <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Change Password</title>
-</head>
-<body>
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2>Change Password</h2>
-        <p>Hello,</p>
-        <p>You have requested to change your password for the Miway community.</p>
-        <p>To proceed with the password reset, please click the following link:</p>
-        <p><a href="${process.env.NEXTAUTH_URL+'resetpassword/'+id}">Change Password</a></p>
-        <p>If you did not request this password reset, you can safely ignore this email.</p>
-        <p>Thank you,<br> The Miway Team</p>
-    </div>
-</body>
-</html>
-
-            `
-        })
-        console.log(data.response)
-        return Response.json({});
-    } catch (error) {
-        console.log(error)
-        return Response.json({ error: 'error' });
-    }
-}
-export async function PUT(req) {
-    try {
-        const { id, email, name , message , subject } = await req.json()
-        const link = `${process.env.NEXTAUTH_URL}signin`
-        const data = await transporter.sendMail({
-            ...mailOption,
-            to: email,
-            subject: subject,
-            text: 'edulearn service',
-            html: `
-            <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Password Changed</title>
-</head>
-<body>
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2>Password Changed Successfully</h2>
-        <p>Hello,</p>
-        <p>Your password for the Miway community has been successfully changed.</p>
-        <p>You can now sign in using your new password.</p>
-        <p><a href="${link}" style="display: inline-block; background-color: #007bff; color: #fff; text-decoration: none; padding: 10px 20px; border-radius: 5px;">Sign In</a></p>
-        <p>If you did not initiate this password change, please contact our support team immediately.</p>
-        <p>Thank you,<br> The Miway Team</p>
-    </div>
-</body>
-</html>
-
-            `
-        })
-        console.log(data.response)
-        return Response.json({});
-    } catch (error) {
-        console.log(error)
-        return Response.json({ error: 'error' });
-    }
+    const { user, error } = await guard(req);
+    if (error) return error;
+    const sent = await sendEmail({
+        to: user.email,
+        subject: 'Change your password',
+        greeting: `Hello ${user.name},`,
+        paragraphs: ['You asked to change your password. Use the button below; you will need your current password.'],
+        button: { href: `${siteUrl()}/resetpassword/${user._id}`, label: 'Change password' },
+        footnote: "If you didn't ask for this, you can ignore this email. Your password stays the same.",
+    });
+    return NextResponse.json(sent ? { message: 'sent' } : { error: 'Email could not be sent' }, { status: sent ? 200 : 502 });
 }

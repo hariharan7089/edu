@@ -3,51 +3,47 @@ import OrganizerRequest from "../../models/OrganizerRequest";
 import { NextResponse } from "next/server";
 import { connectMongoBD } from "@/app/lib/mongodb";
 import School from "@/app/models/AddOrganisation";
+import { guard, badRequest, isEmail } from "@/app/lib/guard";
 
+const exactName = (s) => new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+
+// Public: a school leader asks to register a new school.
 export async function POST(req) {
-    const { name, email, schoolname, role, description } = await req.json();
-    await connectMongoBD()
     try {
-        const user = await User.findOne({ email });
-        const existingEmailRequest = await OrganizerRequest.findOne({ email });
-        const existingSchool = await School.findOne({ schoolname });
-        const existingSchoolRequest = await OrganizerRequest.findOne({ schoolname });
-        if(`${existingSchool}`.toLowerCase === `${existingSchool}`.toLowerCase()){
-            console.log(existingSchool);
-            return NextResponse.json({ message: "School already exists" }, { status: 400 });
+        const body = await req.json();
+        const name = String(body.name || '').trim();
+        const email = String(body.email || '').trim();
+        const schoolname = String(body.schoolname || '').trim();
+        const role = String(body.role || '').trim().slice(0, 100);
+        const description = String(body.description || '').slice(0, 2000);
+        if (!name || name.length > 100 || !isEmail(email) || !schoolname || schoolname.length > 150 || !role) {
+            return badRequest('Please fill in all the required fields.');
         }
-        if (existingEmailRequest) {
-            return NextResponse.json({ message: "Request with this email already exists" }, { status: 400 });
+        await connectMongoBD()
+        if (await School.exists({ schoolname: exactName(schoolname) }) || await User.exists({ school: exactName(schoolname) })) {
+            return badRequest("A school with this name is already registered.");
         }
-        if (existingSchoolRequest) {
-            return NextResponse.json({ message: "Request with this school already exists" }, { status: 400 });
-        }
-        const existingUser = await User.findOne({ school:schoolname });
-        if (existingUser) {
-            return NextResponse.json({ message: "School already exists" }, { status: 400 });
-        }
-        if (!user) {
-            await OrganizerRequest.create({ name, email, schoolname, role, description });
-            return NextResponse.json({ message: "Organizer request created successfully" }, { status: 201 });
-        } else {
-            return NextResponse.json({ message: "User with this email already exists" }, { status: 400 });
-        }
-    } catch (error) {
-        return NextResponse.json({ message: "Internal server error" }, { status: 500 });
-    }
-    return NextResponse.json({ message: "Internal server error" }, { status: 500 });
-}
+        if (await OrganizerRequest.exists({ email })) return badRequest("A request with this email is already waiting for approval.");
+        if (await OrganizerRequest.exists({ schoolname: exactName(schoolname) })) return badRequest("A request for this school is already waiting for approval.");
+        if (await User.exists({ email })) return badRequest("An account with this email already exists.");
 
-export async function PUT() {
-    try {
-        await connectMongoBD();
-        const allMemberRequests = await OrganizerRequest.find()
-        if (allMemberRequests == null){
-            return NextResponse.json(allMemberRequests, { status: 400 });
-        }
-        return NextResponse.json(allMemberRequests, { status: 200 });
+        await OrganizerRequest.create({ name, email, schoolname, role, description });
+        return NextResponse.json({ message: "Organizer request created successfully" }, { status: 201 });
     } catch (error) {
         console.log(error);
+        return NextResponse.json({ message: "Something went wrong. Please try again." }, { status: 500 });
+    }
+}
+
+// Pending school requests (superadmin only).
+export async function PUT(req) {
+    const { error } = await guard(req, ['superadmin']);
+    if (error) return error;
+    try {
+        const requests = await OrganizerRequest.find()
+        return NextResponse.json(requests, { status: 200 });
+    } catch (err) {
+        console.log(err);
         return NextResponse.json({}, { status: 500 });
     }
 }

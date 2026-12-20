@@ -1,49 +1,40 @@
 'use client'
-import Image from 'next/image'
-import React, { useEffect, useRef, useState, useContext } from 'react'
-import { AiOutlineMenu } from 'react-icons/ai'
-import { grades } from './Navjson'
-import { AnimatePresence, motion } from 'framer-motion'
+import Link from 'next/link'
+import React, { useContext, useEffect } from 'react'
 import { UserContext } from '@/ContextUser'
 import { useSession } from 'next-auth/react'
-import { usePathname } from 'next/navigation'
-function NavBarStudent() {
-    const path = usePathname()
-    const { data: session } = useSession();
-    const [grade, setGrade] = useState(grades[0])
-    const [showgrade, setShowGrade] = useState(false)
-    const {
-        nav,
-        setnav,
-        navmob,
-        setnavmob,
-        setNavSearch,
-        navGrade,
-        setNavGrade
-    } = useContext(UserContext)
-    const grademenuref = useRef();
-    const grademenulistref = useRef();
-    useEffect(() => {
-        let handler = (e) => {
-            try {
-                if (!grademenuref.current.contains(e.target)) {
-                    setShowGrade(false)
-                }
-            } catch (error) {
+import { HiBars3, HiOutlineAcademicCap } from 'react-icons/hi2'
+import Logo from '../Logo'
 
-            }
-        }
-        window.addEventListener('click', handler)
-        window.addEventListener('resize', () => {
-            if (window.screenX <= 720) {
-                setnav(false)
-            }
-        })
-    })
+function NavBarStudent() {
+    const { data: session } = useSession();
+    const { nav, setnav } = useContext(UserContext)
+
+    useEffect(() => {
+        const onResize = () => { if (window.innerWidth < 768) setnav(false) }
+        window.addEventListener('resize', onResize)
+        return () => window.removeEventListener('resize', onResize)
+    }, [setnav])
+
+    const firstName = (session?.user?.name || '').split(' ')[0]
+
     return (
-        <div className='w-full h-[60px] py-2 flex justify-between px-10 items-center border-b border-gray-200/[.4]'>
-            
-        </div>
+        <header className='sticky top-0 z-[9] flex h-16 w-full items-center justify-between gap-4 border-b border-zinc-200/70 bg-white/80 px-4 backdrop-blur-xl'>
+            <div className="flex items-center gap-3">
+                <button aria-label="Toggle sidebar" onClick={() => setnav(v => v === null ? window.innerWidth < 768 : !v)} className='grid h-10 w-10 place-items-center rounded-xl text-2xl text-ink-soft transition hover:bg-zinc-100 hover:text-ink'>
+                    <HiBars3 />
+                </button>
+                <Link href="/" className="flex items-center">
+                    <Logo size={32} textClassName="hidden sm:inline" />
+                </Link>
+            </div>
+            <div className="flex items-center gap-3">
+                {firstName && <p className="hidden text-sm text-ink-muted sm:block">Hi, <span className="font-semibold text-ink">{firstName}</span> 👋</p>}
+                {session?.user?.grade && (
+                    <span className="chip"><HiOutlineAcademicCap className="text-sm" /> Grade {session.user.grade}</span>
+                )}
+            </div>
+        </header>
     )
 }
 

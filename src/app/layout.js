@@ -1,23 +1,37 @@
 import "./globals.css";
-import { Poppins } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "./Provider";
-const inter = Poppins({ subsets: ["latin"] , weight:['100', '200', '300', '400', '500', '600', '700', '800', '900'] });
 import ContextUserData from "@/ContextUser";
+import { webName, webTagline } from "./components/globalDetails";
+
+// Plus Jakarta Sans (variable weight), bundled with the app so builds don't need Google Fonts
+const sans = localFont({
+  src: "./fonts/PlusJakartaSans-latin.woff2",
+  weight: "200 800",
+  variable: "--font-sans",
+  display: "swap",
+});
+
 export const metadata = {
-  title: "MiWaY",
-  description: "A E-Learning platform with a focus on quality education , ai voice notes explation and many more",
+  title: {
+    default: `${webName} · ${webTagline}`,
+    template: `%s · ${webName}`,
+  },
+  description: "An e-learning platform for schools: a private library for study material, with AI voice that reads notes aloud.",
   icons: {
-    icon: '/favicon.ico'
+    icon: '/logo-mark.svg',
+    apple: '/logo-mark.svg',
   }
+};
+
+export const viewport = {
+  themeColor: "#6A4385",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap"/>
-      </head>
-      <body className={inter.className}>
+    <html lang="en" className={sans.variable}>
+      <body className="font-sans">
         <AuthProvider>
           <ContextUserData>
             {children}

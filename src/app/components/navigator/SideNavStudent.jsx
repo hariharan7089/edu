@@ -1,123 +1,107 @@
 'use client'
 import { AnimatePresence, motion } from 'framer-motion'
-import React, { useContext, useEffect, useRef, useState } from 'react'
-import { AiFillLeftCircle, AiFillRightCircle, AiOutlinePlus } from 'react-icons/ai'
-import { IoIosLogOut } from "react-icons/io";
+import React, { useContext, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { UserContext } from '@/ContextUser'
 import { signOut, useSession } from 'next-auth/react'
-import Image from 'next/image'
-import { IoLibraryOutline, IoReaderOutline } from 'react-icons/io5'
-import { FaRegUser } from 'react-icons/fa6'
+import { HiOutlineBookOpen, HiOutlineUserCircle, HiOutlineArrowRightOnRectangle, HiOutlineSpeakerWave } from 'react-icons/hi2'
 import Accountinformation from '../dashboard/AccountInformation';
-function SideNavStudent() {
-    const [addmember, setAddmember] = useState(false)
-    const menuref = useRef();
-    const menulistref = useRef();
-    const path = usePathname();
-    const { nav, setnav, addmanually, setAddmanually, showAccInfo,
-        setShowAccInfo } = useContext(UserContext)
-    const [addorganisermanually, setaddorganisermanually] = useState(false)
-    const animenavtext = (variants) => {
-        return {
-            initial: 'initial',
-            animate: nav ? 'enter' : 'exit',
-            exit: 'exit',
-            variants
-        }
-    }
-    const navtext = {
-        initial: {
-            opacity: 0,
-        },
-        enter: {
-            opacity: 1,
-            transition: {
-                duration: .4,
-                ease: 'linear',
-                delay: .5
-            }
-        },
-        exit: {
-            opacity: 1,
-            transition: {
-                duration: .1,
-                ease: 'linear',
-            }
-        },
-    }
-    const navvarient = {
-        initial: {
-            width: "60px",
-        },
-        enter: {
-            width: "250px",
-            transition: {
-                duration: .3,
-                ease: 'easeIn',
-            }
-        },
-        exit: {
-            width: "60px",
-            transition: {
-                duration: .2,
-                ease: 'easeIn',
-            }
-        },
-    }
-    useEffect(() => {
-        let handler = (e) => {
-            try {
-                if (!menulistref.current.contains(e.target) && !menuref.current.contains(e.target)) {
-                    setAddmember(false)
-                }
-            } catch (error) {
-                return
-            }
-        }
-        window.addEventListener('click', handler)
-    })
-    return (
-        <motion.div initial={'exit'} animate={nav ? 'enter' : 'exit'} exit={"exit"} variants={navvarient} className='h-screen w-[250px] flex relative z-[10] justify-start bg-[--web-container]'>
-            {nav ? <AiFillLeftCircle onClick={() => setnav(false)} className='absolute -right-3 top-4 z-[10] text-xl text-gray-400' /> : <AiFillRightCircle onClick={() => setnav(true)} className='absolute -right-3 top-4 z-[8] text-xl text-gray-400' />}
-            <div className="flex flex-col justify-left items-start w-full h-full border-r border-gray-200/[.4] overflow-hidden">
-                <div className="flex w-full items-center justify-start gap-4 py-2 px-4 h-[60px] border-b">
-                    <Image src={'/logo.svg'} height={30} width={30} alt=""></Image>
-                    <motion.p {...animenavtext(navtext)} className='text-[--web-primary-color] text-xl font-bold'><Image src={'/logo2.svg'} height={35} width={60} alt='' /></motion.p>
-                </div>
-                <div className="flex flex-col w-full px-2 py-2 items-start gap-4">
 
-                    <Link href={'/dashboard/library'} className={`flex w-full  justify-start overflow-hidden rounded-lg ${(path == '/dashboard/library') ? "bg-[--web-primary-color] text-white" : "hover:bg-gray-100 text-gray-800"} `}>
-                        <div className="w-fit flex justify-start  py-2 px-3 items-center gap-4">
-                            <IoLibraryOutline className='text-xl' />
-                            <motion.p {...animenavtext(navtext)} className='text-md'>Library</motion.p>
-                        </div>
-                    </Link>
-                    <button onClick={() => setShowAccInfo(true)} className="flex w-full  justify-start overflow-hidden hover:bg-gray-100 rounded-lg">
-                        <div className="w-fit flex justify-start  py-2 px-3 items-center gap-4">
-                            <FaRegUser className='text-xl' />
-                            <motion.p {...animenavtext(navtext)} className='text-gray-800 text-md'>Account</motion.p>
-                        </div>
-                    </button>
-                    <button onClick={() => signOut({callbackUrl:`${window.location.origin}/signin`})} className="flex w-full  justify-start overflow-hidden hover:bg-gray-100 rounded-lg">
-                        <div className="w-fit flex justify-start  py-2 px-3 items-center gap-4">
-                            <IoIosLogOut className='text-xl' />
-                            <motion.p {...animenavtext(navtext)} className='text-gray-800 text-md'>Logout</motion.p>
-                        </div>
+/** Student sidebar. `mobile` renders it as a slide-in drawer. */
+function SideNavStudent({ mobile = false }) {
+    const path = usePathname();
+    const { nav, setnav, showAccInfo, setShowAccInfo } = useContext(UserContext)
+    const { data: session } = useSession();
+    const [mounted, setMounted] = useState(false)
+    const [isWide, setIsWide] = useState(true)
+
+    useEffect(() => {
+        setMounted(true)
+        const mq = window.matchMedia('(min-width: 768px)')
+        const update = () => setIsWide(mq.matches)
+        update()
+        mq.addEventListener('change', update)
+        return () => mq.removeEventListener('change', update)
+    }, [])
+
+    const closeIfMobile = () => { if (mobile) setnav(false) }
+
+    const sidebar = (
+        <div className="flex h-full w-[260px] flex-col border-r border-zinc-200/70 bg-white">
+            <div className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
+                <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Learn</p>
+                <Link href='/dashboard/library' onClick={closeIfMobile} className={path == '/dashboard/library' ? 'nav-item-active' : 'nav-item'}>
+                    <HiOutlineBookOpen className='text-xl' /> My library
+                </Link>
+
+                <p className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Settings</p>
+                <button onClick={() => { setShowAccInfo(true); closeIfMobile() }} className='nav-item'>
+                    <HiOutlineUserCircle className='text-xl' /> Account information
+                </button>
+
+                {/* Friendly tip card */}
+                <div className="mt-6 rounded-2xl bg-gradient-to-br from-brand-50 to-fuchsia-50 p-4 ring-1 ring-inset ring-brand-100">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-white text-lg text-brand-600 shadow-sm"><HiOutlineSpeakerWave /></span>
+                    <p className="mt-3 text-sm font-semibold text-ink">Listen to your notes</p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-muted">Open any PDF and use the voice button to have it read aloud.</p>
+                </div>
+            </div>
+
+            <div className="border-t border-zinc-200/70 p-3">
+                <div className="flex items-center gap-3 rounded-xl p-2">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-500 text-sm font-bold uppercase text-white">
+                        {(session?.user?.name || session?.user?.email || '?').charAt(0)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-ink">{session?.user?.name || 'Student'}</p>
+                        <p className="truncate text-xs text-ink-muted">{session?.user?.grade ? `Grade ${session.user.grade}` : 'Student'}</p>
+                    </div>
+                    <button
+                        onClick={() => signOut({ callbackUrl: `${window.location.origin}/signin` })}
+                        aria-label="Log out" title="Log out"
+                        className="grid h-9 w-9 place-items-center rounded-lg text-xl text-ink-muted transition hover:bg-red-50 hover:text-red-600"
+                    >
+                        <HiOutlineArrowRightOnRectangle />
                     </button>
                 </div>
             </div>
+        </div>
+    )
+
+    const modals = (
+        <div className="relative z-[60]">
             <AnimatePresence mode='wait'>
-                {
-                    showAccInfo && (
-                        <Accountinformation />
-                    )
-                }
-
-
+                {showAccInfo && <Accountinformation />}
             </AnimatePresence>
-        </motion.div>
+        </div>
+    )
+
+    return (
+        <>
+            {mounted && isWide === !mobile && createPortal(modals, document.body)}
+            {mobile ? (
+                <AnimatePresence>
+                    {nav === true && (
+                        <>
+                            <motion.div key="scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                                onClick={() => setnav(false)}
+                                className="fixed inset-0 top-16 z-[7] bg-zinc-900/30 backdrop-blur-sm" />
+                            <motion.aside key="drawer" initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
+                                transition={{ type: 'tween', duration: .25, ease: 'easeOut' }}
+                                className="fixed bottom-0 left-0 top-16 z-[8] shadow-2xl">
+                                {sidebar}
+                            </motion.aside>
+                        </>
+                    )}
+                </AnimatePresence>
+            ) : (
+                <motion.aside initial={false} animate={{ width: nav === false ? 0 : 260 }} transition={{ duration: .25, ease: 'easeOut' }} className="relative z-[4] h-full overflow-hidden">
+                    {sidebar}
+                </motion.aside>
+            )}
+        </>
     )
 }
 

@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
-export {default} from "next-auth/middleware";
+import { getToken } from "next-auth/jwt";
 
-export async function middleware(req){
-    const path = await req.nextUrl.pathname;
-    const isPublic = await  path === "/signin"
-    const token = await req.cookies.get('__Secure-next-auth.session-token')|| req.cookies.get('next-auth.session-token')
-    if (isPublic && token){
-        return NextResponse.redirect(new URL('/dashboard' , req.nextUrl))
+// Pages that need a signed-in user. The token is verified here, not just looked for.
+export async function middleware(req) {
+    const path = req.nextUrl.pathname;
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+
+    if (path === "/signin") {
+        return token ? NextResponse.redirect(new URL('/dashboard', req.nextUrl)) : NextResponse.next();
     }
-    if (!isPublic && !token){
-        return NextResponse.redirect(new URL('/signin' , req.nextUrl))
-    } 
+    if (!token) {
+        return NextResponse.redirect(new URL('/signin', req.nextUrl));
+    }
+    // The change-password link must be for the signed-in account
+    const match = path.match(/^\/resetpassword\/([^/]+)/);
+    if (match && match[1] !== token.acId) {
+        return NextResponse.redirect(new URL('/dashboard', req.nextUrl));
+    }
+    return NextResponse.next();
 }
-export const config = {matcher:["/signin","/dashboard","/dashboard/library" , "/resetpassword/:path*"]}
+
+export const config = { matcher: ["/signin", "/dashboard/:path*", "/reader/:path*", "/resetpassword/:path*"] }

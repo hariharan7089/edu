@@ -1,109 +1,76 @@
 "use client";
-import { BiLoaderCircle } from "react-icons/bi"; 
-import React, { useState, useRef, useEffect } from "react";
-import Image from "next/image";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { BiLoaderCircle } from "react-icons/bi";
+import { AnimatePresence, motion } from "framer-motion";
+import { HiOutlineAcademicCap, HiOutlineBookOpen, HiOutlineSpeakerWave, HiArrowRight, HiOutlineMagnifyingGlass, HiCheck } from "react-icons/hi2";
 import { webName } from "../globalDetails";
+import AuthShell, { Field, FormAlert } from "../AuthShell";
 import { grades, roles } from "./data";
 
-import { AnimatePresence, motion } from "framer-motion";
+const emptyForm = {
+  userName: "",
+  email: "",
+  schoolName: "",
+  role: "",
+  grade: "",
+  comment: "",
+};
 
 const Requestform = () => {
-
   const [schoolname, setSchoolname] = useState([]);
+  const [isSchoolOpen, setIsSchoolOpen] = useState(false);
+  const [isNotValid, setIsNotValid] = useState(false);
+  const [data, setData] = useState(emptyForm);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [mloader, setMloader] = useState(false);
 
   useEffect(() => {
     fetch("/api/schoolList", {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
     })
       .then((response) => response.json())
-      .then((data) => setSchoolname(data));
+      .then((list) => setSchoolname(Array.isArray(list) ? list : []))
+      .catch(() => setSchoolname([]));
   }, []);
 
+  const matches = schoolname.filter((s) =>
+    data.schoolName === "" ? true : s.schoolname.toLowerCase().trim().includes(data.schoolName.toLowerCase().trim())
+  );
 
+  // A school name is valid only if it matches a registered school
+  const validateSchool = (value) => {
+    const exists = schoolname.some((s) => s.schoolname.toLowerCase() === value.toLowerCase().trim());
+    setIsNotValid(!(exists || value === ""));
+  };
 
+  const pickSchool = (value) => {
+    setData({ ...data, schoolName: value });
+    setIsNotValid(false);
+    setIsSchoolOpen(false);
+  };
 
-
-  const [isRoleOpen, setIsRoleOpen] = useState(false);
-  const [isGradeOpen, setIsGradeOpen] = useState(false);
-  const [isSchoolOpen, setIsSchoolOpen] = useState(false);
-  const [isNotValid, setIsNotValid] = useState(false);
-  const [check, setCheck] = useState('')
-  const dropdownRef = useRef();
-  const [data, setData] = useState({
-    userName: "",
-    email: "",
-    schoolName: "",
-    role: "",
-    grade: "",
-    comment: "",
-  });
-
-
-
-  const { role } = data;
-  const { grade } = data;
-  const { schoolName } = data;
-  const roleRef = useRef();
-  const gradeRef = useRef();
-
-  //close dropdown when click happended outside of the field
-  useEffect(() => {
-    const handleClose = (e) => {
-      if (e.target != roleRef.current) {
-        setIsRoleOpen(false);
-
-      }
-      if (e.target != gradeRef.current) {
-        setIsGradeOpen(false);
-      }
-      if (e.target != dropdownRef.current) {
-        setIsSchoolOpen(false);
-      }
-    };
-    window.addEventListener("click", handleClose);
-  }, []);
-  useEffect(() => {
-    const validate = () => {
-
-      const optionExist = schoolname.find(
-        (item) => {
-          const val = item.schoolname.toLowerCase()
-          const bool = val == schoolName.toLowerCase().trim()
-          return bool
-        });
-      optionExist || schoolName == ""
-        ? setIsNotValid(false)
-        : setIsNotValid(true);
-    };
-    validate();
-
-
-  }, [check]);
-
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [mloader,setMloader] = useState(false);
-  const formRef = useRef(null)
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMloader(true);
     setError('')
     setSuccess('')
     if (data.userName == '' || data.email == '' || data.role == '' || data.grade == '' || data.schoolName == '') {
-      setError('Please fill all the fields')
+      setError('Please fill in all the required fields.')
+      setMloader(false);
+      return
+    }
+    if (isNotValid) {
+      setError('Please choose your school from the list of registered schools.')
       setMloader(false);
       return
     }
     try {
       const response = await fetch('/api/memberRequest', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
       const res = await response.json();
@@ -111,307 +78,115 @@ const Requestform = () => {
         setError(res.message);
         setMloader(false);
         return
-      } else {
-        setSuccess(res.message)
-        setMloader(false);
-        formRef.current.reset();
-        setData({
-          schoolName: "",
-          role: "",
-          grade: "",
-        });
-
-        return
       }
-    } catch (error) {
+      setSuccess("Request submitted! Your school admin will review it, and you'll get an email once it's approved.")
       setMloader(false);
-
+      setData(emptyForm);
+    } catch (error) {
+      setError('Something went wrong. Please try again.')
+      setMloader(false);
     }
   };
-  const toggleRole = () => {
-    setIsRoleOpen(true);
-  };
-  const toggleGrade = () => {
-    setIsGradeOpen(true);
-  };
-  const handleRoleClick = value => {
-
-    setData({ ...data, role: value });
-
-  };
-
-  const handleGradeClick = value => {
-    setData({ ...data, grade: value });
-  }
-
-  const toggleSchool = () => {
-    setIsSchoolOpen(true);
-  };
-
-  const handleChangeSchool = (e) => {
-    const value = e.target.value;
-    setIsSchoolOpen(true)
-    setData({ ...data, schoolName: value });
-  };
-
-  const handleBlurSchool = (e) => {
-    const value = e.target.value;
-    setData({ ...data, schoolName: value });
-    setCheck(value)
-  };
-
-  const handleClickSchool = (value) => {
-    setData({ ...data, schoolName: value });
-
-    setIsNotValid(false);
-    setIsSchoolOpen(false);
-  };
-
-  const handleFocusSchool = () => {
-    setIsSchoolOpen(true);
-  }
-  const roleClass = `rounded-lg  pl-2 w-72 text-b h-12 border cursor-pointer   bg-[--web-container]`;
-  const regularClass = `rounded-lg  pl-2 w-72 text-b h-12 border   bg-[--web-container]`;
-  const gradeClass = ` rounded-lg cursor-pointer pl-2 h-12  mt-10   w-72 md:w-[600px]  border bg-[--web-container]`;
-
 
   return (
-    <div className="mt-16 w-screen z-30">
-      <p className="text-center px-10 pb-8 text-lg">
-        Note : This form is designed for MEMBERS OF REGISTERED SCHOOL  only. If you are the SCHOOL ORGANIZER ,
-        please{" "}
-        <Link className="text-[--web-primary-color]" href={"/new/organizer/request"}>
-          Register your School
-        </Link>{" "}
-        instead.
-      </p>
-      <div className=" md:shadow-[0px_0px_2px_0px] rounded-lg py-2  w-fit px-1 md:px-10 mx-auto flex-col justify-center">
-        <Image
-          className="w-32 h-32 mx-auto mt-10"
-          src={"/logo.svg"}
-          width={100}
-          height={100}
-          alt="logo"
-        />
-        <h1 className="text-center font-bold text-2xl py-10">
-          {webName} Member Request Form
-        </h1>
-        <AnimatePresence mode="wait">
-          {error && (
-            <motion.div
-              initial={{ y: 10, opacity: 0.6 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 10, opacity: 0 }}
-              transition={{ duration: 0.5, type: "spring" }}
-              className="my-4 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white p-4 rounded-lg shadow-lg z-50"
-            >
-              <p className="text-red-500 text-center">{error}</p>
-              
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <AnimatePresence mode="wait">
-          {success && (
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              transition={{ duration: 0.5 }}
-              className="my-4 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white p-4 rounded-lg shadow-lg z-50"
-            >
-              <p className="text-green-500 text-center">Request submitted successfully!</p>
-             
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <form action="" onSubmit={handleSubmit} ref={formRef}>
-          <div className="flex justify-center">
-            <div className="flex md:flex-row flex-col justify-center gap-10 md:gap-6">
-              <div className="flex flex-col  gap-10 w-72 ">
-                <input
-                  type="text"
-                  placeholder="Your Name"
-                  onChange={e => setData({ ...data, userName: e.target.value })}
-                  className={regularClass}
-                />
-                <div className="relative ">
-                  {isNotValid && <p className="text-red-500 absolute -mt-6">Please select a valid option
-                  </p>}
-                  <input
-                    ref={dropdownRef}
-                    className={regularClass}
-                    placeholder={"School Name"}
-                    onChange={handleChangeSchool}
-                    onBlur={handleBlurSchool}
-                    onClick={toggleSchool}
-                    value={schoolName}
-                    onFocus={handleFocusSchool}
+    <AuthShell
+      size="lg"
+      panelTitle={<>Join your school on {webName}</>}
+      panelText="Ask for a member account at a school that's already registered. Your school admin approves each request."
+      panelItems={[
+        { icon: <HiOutlineBookOpen />, title: 'Your class library', text: 'Read the PDFs your school shares for your grade.' },
+        { icon: <HiOutlineSpeakerWave />, title: 'Notes read aloud', text: 'Let the AI voice read any page to you.' },
+        { icon: <HiOutlineAcademicCap />, title: 'Students & teachers', text: 'Teachers get extra tools to manage their class.' },
+      ]}
+      eyebrow="Member request"
+      title="Request a member account"
+      subtitle={<>
+        For teachers and students of a registered school. Running a school that isn&apos;t on {webName} yet?{" "}
+        <Link className="font-semibold text-brand-600 hover:text-brand-700" href={"/new/organizer/request"}>Register your school</Link> instead.
+      </>}
+      below={<>Already have an account? <Link href="/signin" className="font-semibold text-brand-600 hover:text-brand-700">Sign in</Link></>}
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5" action="">
+        <FormAlert type="error">{error}</FormAlert>
+        <FormAlert type="success">{success}</FormAlert>
 
-                  />
-                  {
-                    isSchoolOpen && schoolname.filter((data) => {
-                      return schoolName === "" ? true : data.schoolname.toLowerCase().trim().includes(schoolName.toLowerCase().trim());
-                    }).length > 0 && (
-                      <AnimatePresence mode="wait">
-                        {isSchoolOpen && (
-                          <motion.div
-                            initial={{ y: 10, opacity: 0.6 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            exit={{ y: 10, opacity: 0 }}
-                            transition={{ duration: 0.5, type: "spring" }}
-                            className="absolute border max-h-64 overflow-auto w-72 mt-2 z-40 pl-2 py-2 shadow-lg rounded-lg grid gap-2 bg-white round "
-                          >
-                            {" "}
-                            {schoolname
-                              // filter the data according to input
-                              .filter((data) => {
-                                return schoolName === ""
-                                  ? true
-                                  : data.schoolname.toLowerCase().trim().includes(schoolName.toLowerCase().trim());
-                              })
-                              .map((option, index) => {
-                                return (
-                                  <p
-                                    className="capitalize cursor-pointer p-1 w-[273px] rounded-lg hover:bg-gray-100"
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Your name" htmlFor="userName">
+            <input id="userName" type="text" autoComplete="name" placeholder="Alex Kumar" value={data.userName} onChange={e => setData({ ...data, userName: e.target.value })} className="input" />
+          </Field>
+          <Field label="Email" htmlFor="email">
+            <input id="email" type="email" autoComplete="email" placeholder="alex@school.edu" value={data.email} onChange={e => setData({ ...data, email: e.target.value })} className="input" />
+          </Field>
 
-
-                                    onClick={() => {
-                                      handleClickSchool(option.schoolname);
-                                    }}
-                                    key={option.schoolname}
-                                  >
-                                    {" "}
-                                    {option.schoolname}
-                                  </p>
-                                );
-                              })}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+          <Field label="School" htmlFor="schoolName" className="sm:col-span-2" error={isNotValid ? 'Choose a school from the list — only registered schools can accept members.' : ''}>
+            <div className="relative">
+              <HiOutlineMagnifyingGlass className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" />
+              <input
+                id="schoolName"
+                autoComplete="off"
+                role="combobox"
+                aria-expanded={isSchoolOpen}
+                aria-controls="school-options"
+                className={`input pl-10 capitalize placeholder:normal-case ${isNotValid ? 'border-red-300 focus:border-red-400 focus:ring-red-100' : ''}`}
+                placeholder="Start typing your school's name"
+                value={data.schoolName}
+                onFocus={() => setIsSchoolOpen(true)}
+                onChange={(e) => { setData({ ...data, schoolName: e.target.value }); setIsSchoolOpen(true) }}
+                onBlur={(e) => { setIsSchoolOpen(false); validateSchool(e.target.value) }}
+              />
+              <AnimatePresence>
+                {isSchoolOpen && (
+                  <motion.ul
+                    id="school-options"
+                    role="listbox"
+                    initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }} transition={{ duration: .15 }}
+                    className="card absolute z-40 mt-2 max-h-64 w-full overflow-auto p-1.5"
+                  >
+                    {matches.length === 0 && (
+                      <li className="px-3 py-2.5 text-sm text-ink-muted">{schoolname.length === 0 ? 'No schools are registered yet.' : 'No school matches that name.'}</li>
                     )}
-                </div>
-              </div>
-              <div className="flex flex-col gap-10 w-72 ">
-                <input
-                  type="email"
-                  placeholder="Your Email"
-                  onChange={e => setData({ ...data, email: e.target.value })}
-
-                  className="rounded-lg h-12 pl-2  border bg-[--web-container]
-                  "
-                />
-                <div className="relative ">
-                  <input
-                    ref={roleRef}
-                    className={roleClass}
-                    placeholder="Select Your Role"
-                    value={role}
-                    onFocus={() => { setIsRoleOpen(true) }}
-                    onBlur={() => { setIsRoleOpen(false) }}
-                    readOnly
-
-                    onClick={toggleRole}
-                  />
-                  {" "}
-
-                  <AnimatePresence mode="wait">
-                    {isRoleOpen && (
-                      <motion.div
-                        initial={{ y: 10, opacity: 0.6 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        exit={{ y: 10, opacity: 0 }}
-                        transition={{ duration: 0.5, type: "spring" }}
-                        className="absolute border max-h-64 overflow-auto w-72 mt-2 z-40 pl-2 py-2 shadow-lg rounded-lg grid gap-2 bg-white round "
+                    {matches.map((option) => (
+                      <li
+                        key={option.schoolname}
+                        role="option"
+                        aria-selected={data.schoolName === option.schoolname}
+                        // mousedown fires before the input's blur, so the pick isn't lost
+                        onMouseDown={(e) => { e.preventDefault(); pickSchool(option.schoolname) }}
+                        className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm capitalize text-ink-soft hover:bg-zinc-100 hover:text-ink"
                       >
-                        {" "}
-                        {
-                          roles.map(item => (
-                            <p key={item} className="cursor-pointer capitalize py-1 w-full px-2 rounded-lg hover:bg-gray-100" onClick={() => {
-                              handleRoleClick(item)
-                            }}> {item}</p>
-                          ))
-                        }
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </div>
+                        {option.schoolname}
+                        {data.schoolName === option.schoolname && <HiCheck className="text-brand-600" />}
+                      </li>
+                    ))}
+                  </motion.ul>
+                )}
+              </AnimatePresence>
             </div>
-          </div>
-          <div className="flex justify-center relative">
+          </Field>
 
-            <input
-              ref={gradeRef}
-              onClick={toggleGrade}
-              onFocus={() => { setIsGradeOpen(true) }}
-              onBlur={() => { setIsGradeOpen(false) }}
-              placeholder="Select Your Grade"
-
-              className={gradeClass}
-              value={grade && "Grade " + grade}
-              readOnly
-            />
-
-            {" "}
-
-            <AnimatePresence mode="wait">
-              {isGradeOpen && (
-                <motion.div
-                  initial={{ y: 10, opacity: 0.6 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: 10, opacity: 0 }}
-                  transition={{ duration: 0.5, type: "spring" }}
-                  className="absolute border max-h-64 top-full overflow-auto w-72 md:w-[600px] mt-2 z-40 pl-2 py-2 shadow-lg rounded-lg grid gap-2 bg-white round "
-                >
-                  {" "}
-                  {
-                    grades.map(item => (
-                      <p key={item} className="cursor-pointer py-1 w-full px-2 rounded-lg hover:bg-gray-100" onClick={() => {
-                        handleGradeClick(item)
-                      }}>Grade {item}</p>
-                    ))
-                  }
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <div className="flex justify-center gap-10 flex-col py-10 ">
-            <textarea
-              type="text"
-              placeholder="Tell more about yourself"
-              onChange={e => setData({ ...data, comment: e.target.value })}
-
-              className="rounded-lg resize-none pl-2 pt-1 min-h-56   h-auto w-72 md:w-[600px] mx-auto  border bg-[--web-container]"
-            />
-            <button
-              type="submit"
-              
-              className="rounded-[5px] cursor-pointer text-white h-14 bg-[--web-primary-color] text-center w-72 md:w-[600px] mx-auto  border-2"
-            >{mloader &&(<span className="flex justify-center gap-2"> <BiLoaderCircle className="mt-1" /> <p>submitting...</p> </span> ) || "Submit Query"}</button>
-          </div>
-        </form>
-      </div>
-      <div className="grid justify-center">
-        <div className=" w-80 md:w-[600px] py-10">
-          <h2 className="md:-ml-8 -ml-4  font-bold ">Instructions: </h2>
-          <ol className=" py-5 leading-6 text-justify grid gap-4">
-            <li>
-              1. Only Registered School's members may request for an MiWay member
-              account, such as teachers or students ...
-            </li>
-
-            <li>
-              2. If your school is not yet registered, then you can{" "}
-              <Link href={"/new/organizer/request"} className="text-[--web-primary-color]">
-                Register Your school
-              </Link>{" "} to
-              open an account with us.
-            </li>
-          </ol>
+          <Field label="I am a" htmlFor="role">
+            <select id="role" value={data.role} onChange={e => setData({ ...data, role: e.target.value })} className={`input ${data.role ? 'capitalize' : 'text-zinc-400'}`}>
+              <option value="" disabled>Select your role</option>
+              {roles.map((r) => <option key={r} value={r} className="text-ink">{r}</option>)}
+            </select>
+          </Field>
+          <Field label="Grade" htmlFor="grade">
+            <select id="grade" value={data.grade} onChange={e => setData({ ...data, grade: e.target.value })} className={`input ${data.grade ? '' : 'text-zinc-400'}`}>
+              <option value="" disabled>Select your grade</option>
+              {grades.map((g) => <option key={g} value={g} className="text-ink">Grade {g}</option>)}
+            </select>
+          </Field>
         </div>
-      </div>
-    </div>
+
+        <Field label="About you" htmlFor="comment" hint="Optional — anything that helps your admin recognise you.">
+          <textarea id="comment" placeholder="e.g. Class 8B, roll number 14" value={data.comment} onChange={e => setData({ ...data, comment: e.target.value })} className="input min-h-[120px] resize-y" />
+        </Field>
+
+        <button type="submit" disabled={mloader} className="btn-primary w-full py-3 text-base">
+          {mloader ? <><BiLoaderCircle className="animate-spin" /> Submitting…</> : <>Submit request <HiArrowRight /></>}
+        </button>
+      </form>
+    </AuthShell>
   );
 };
 

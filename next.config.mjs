@@ -11,6 +11,8 @@ const nextConfig = {
           ],
           use: "raw-loader",
         });
+        // pdf.js optionally imports the Node canvas package; the browser build doesn't need it
+        config.resolve.alias.canvas = false;
     return config;
       },
 };

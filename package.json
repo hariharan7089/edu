@@ -21,6 +21,7 @@
     "@react-pdf-viewer/theme": "^3.12.0",
     "@react-pdf-viewer/zoom": "^3.12.0",
     "@uidotdev/usehooks": "^2.4.1",
+    "@vercel/functions": "^4.0.5",
     "ag-grid-react": "^31.0.3",
     "assemblyai": "^4.3.1",
     "axios": "^1.6.7",

@@ -1,4 +1,3 @@
-import { id } from "./taskinitiator";
 import axios from "axios"
 import { AssemblyAI } from 'assemblyai';
 import { connectMongoBD } from "@/app/lib/mongodb";
@@ -8,13 +7,12 @@ import libFiles from '@/app/models/libFiles'
 import PdfParse from "pdf-parse/lib/pdf-parse";
 import { ref, getDownloadURL, uploadBytesResumable } from "firebase/storage";
 import { db } from "@/firebase/firebase";
-export default async function worker() {
-    const fid = id[0]
+// Reads one uploaded PDF and makes its narration (4 voices) and timed transcripts.
+export async function processFile(fid) {
     try {
         const pdf = await getDownloadURL(ref(db, `files/${fid}`));
         const text = (await PdfParse(pdf)).text
         if (!text || !text.trim()) throw new Error('no readable text in this PDF (maybe a scan)')
-        // Gtts moves on to the next queued file when it finishes
         await Gtts(text, fid)
     } catch (error) {
         // Skip this file: it stays readable as a PDF, just without narration
@@ -24,8 +22,6 @@ export default async function worker() {
             await fileStatus.updateOne({ id: fid }, { status: "failed" })
             await libFiles.updateOne({ file_id: fid }, { file_status: "completed" })
         } catch { }
-        if (id[0] === fid) id.shift()
-        if (id.length != 0) worker()
     }
 }
 
@@ -35,8 +31,8 @@ async function Gtts(text, fid) {
     await connectMongoBD()
     console.log('tts start');
     const voices = ['A', 'F', 'J', 'H']
-    for (let index = 0; index < voices.length; index++) {
-        const voice = voices[index]
+    // All four voices are made at the same time, so a file finishes about 4x faster
+    await Promise.all(voices.map(async (voice, index) => {
 
     
         let downloadURL = ""
@@ -222,14 +218,8 @@ async function Gtts(text, fid) {
         
 
 
-    }
+    }))
     const finalStatus=   await fileStatus.updateOne({id:fid},{status:"completed"})
    await libFiles.updateOne({file_id:fid},{file_status:"completed"})
 
-
-    id.shift()
-    if (id.length != 0) {
-
-        worker()
-    }
 }

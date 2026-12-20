@@ -7,7 +7,7 @@ import { BiLoaderCircle } from 'react-icons/bi';
 import { HiOutlineShieldCheck, HiOutlineLockClosed, HiOutlineArrowRightOnRectangle, HiOutlineEye, HiOutlineEyeSlash } from 'react-icons/hi2';
 import AuthShell, { Field, FormAlert } from '@/app/components/AuthShell';
 
-function page({ params }) {
+function Page({ params }) {
     const [currentpass, setCurrentpass] = useState({ password: "", conform: "" })
     const [oldpass, setoldpass] = useState('')
     const [busy, setBusy] = useState(false)
@@ -90,4 +90,4 @@ function page({ params }) {
     )
 }
 
-export default page
+export default Page

@@ -4,7 +4,7 @@ import MainDash from '../components/dashboard/MainDash'
 import UserProvider from '../components/dashboard/UserProvider'
 import { useSession } from 'next-auth/react'
 import SuperAdminMembers from '../components/dashboard/SuperAdminMembers'
-function page() {
+function Page() {
   const { data: session } = useSession();
   return (
     <>
@@ -43,4 +43,4 @@ function page() {
   )
 }
 
-export default page
+export default Page

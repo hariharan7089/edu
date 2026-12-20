@@ -109,7 +109,7 @@ function GradeChart({ students, teachers }) {
   );
 }
 
-const schoolInformation = () => {
+const SchoolInformation = () => {
   const [skldata, setskldata] = useState({});
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState([]);
@@ -209,4 +209,4 @@ const schoolInformation = () => {
   );
 };
 
-export default schoolInformation;
+export default SchoolInformation;

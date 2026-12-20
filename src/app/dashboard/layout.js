@@ -10,7 +10,7 @@ import SideNavStudent from '../components/navigator/SideNavStudent'
 import SideNavMobStudent from '../components/navigator/SideNavMobStudent'
 import { UserContext } from '@/ContextUser'
 
-function layout({ children }) {
+function Layout({ children }) {
     const { data: session, status } = useSession()
     useEffect(() => {
         if (session?.user) {
@@ -75,4 +75,4 @@ function layout({ children }) {
     )
 }
 
-export default layout
+export default Layout

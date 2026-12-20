@@ -147,7 +147,7 @@ function Doodle({ icon: Icon, className, tone, delay = 0 }) {
   );
 }
 
-function page() {
+function Page() {
   const [scrolled, setScrolled] = useState(false);
   const [homemenu, setHomemenu] = useState(false);
   const [cloader, setCloader] = useState(false);
@@ -500,4 +500,4 @@ function page() {
   );
 }
 
-export default page;
+export default Page;

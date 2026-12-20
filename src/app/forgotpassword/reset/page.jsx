@@ -64,7 +64,7 @@ function Steps({ step }) {
     )
 }
 
-function page() {
+function Page() {
     const [resetEmail, setResetEmail] = useState('')
     const [busy, setBusy] = useState(false)
     const [emailVerification, setEmailVerification] = useState(false)
@@ -275,4 +275,4 @@ function page() {
     )
 }
 
-export default page
+export default Page
